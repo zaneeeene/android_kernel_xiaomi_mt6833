@@ -1,0 +1,74 @@
+name: Aqua 3.4 - kernel version 5.10.275
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aqua34-spoof-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Aqua 3.4 / ${{ matrix.variant }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [Vanilla, ReSukiSU]
+    steps:
+      - name: Checkout Aqua 3.4 with requested version spoof
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex git libelf-dev libssl-dev \
+            python3 rsync unzip xz-utils zip gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
+
+      - name: Build kernel on GitHub runner
+        env:
+          AQUA_VARIANT: ${{ matrix.variant }}
+        run: |
+          set -o pipefail
+          bash scripts/ci/build-aqua.sh "$AQUA_VARIANT" 2>&1 | tee build.log
+
+      - name: Upload flashable package and verified kernel
+        uses: actions/upload-artifact@v4
+        with:
+          name: AquaKernel-V3.4-${{ matrix.variant }}-Kver5.10.275
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build log and configuration
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AquaKernel-V3.4-${{ matrix.variant }}-build-log
+          path: |
+            build.log
+            out/.config
+          if-no-files-found: warn
+          include-hidden-files: true
+          retention-days: 14
+
+      - name: Write build summary
+        if: success()
+        env:
+          AQUA_VARIANT: ${{ matrix.variant }}
+        run: |
+          {
+            echo "### Aqua Kernel 3.4 / $AQUA_VARIANT"
+            echo 'Built from AquaV3.4; reported release 5.10.275; real source 4.14.357.'
+            echo 'The release was checked in utsrelease.h and the compiled Image.gz.'
+            echo 'Download the matching artifact and extract the inner flashable ZIP.'
+            echo 'Boot and BPF compatibility still require testing on the device.'
+          } >> "$GITHUB_STEP_SUMMARY"
