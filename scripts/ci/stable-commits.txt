@@ -1,0 +1,5 @@
+Base: AquaV3.4 d81fee89be1c86979a2421933a0741f55918cc44
+Upstream: https://github.com/Addster09/android_kernel_xiaomi_mt6833
+46322359b6aa4695d15d2f64c281af987cca42b3 [SQUASH]: mm: Drop MGLRU
+8a0ed768151e7835ce6ecc12c243303f560bea48 ALSA: pcm: Fix broken pipe on hostless streams with 64-bit audio HAL
+ReSukiSU, SUSFS, hook patches, toolchain and AnyKernel revisions remain pinned.

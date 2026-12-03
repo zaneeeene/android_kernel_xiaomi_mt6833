@@ -62,6 +62,10 @@ if [[ "$variant" == ReSukiSU ]]; then
             --output "$deps/$name"
         patch --batch -p1 < "$deps/$name"
     done
+    python3 scripts/ci/fix-susfs-exec.py fs/exec.c
+    python3 scripts/ci/test-susfs-exec.py fs/exec.c drivers/kernelsu/feature/sucompat.c
+    # This direct hook makes ReSukiSU's fallback LSM callback skip FD creation.
+    grep -q 'ksu_install_su_fd' fs/exec.c
 fi
 
 # Preserve the real VERSION/PATCHLEVEL/SUBLEVEL used by source compatibility
@@ -101,6 +105,9 @@ fetch_revision https://github.com/Addster09/AnyKernel3.git \
     "$ANYKERNEL_REV" "$deps/AnyKernel3"
 cp out/arch/arm64/boot/Image.gz "$deps/AnyKernel3/Image.gz"
 package="AquaKernel-V3.4-$variant-Kver5.10.275.zip"
+if [[ "$variant" == ReSukiSU ]]; then
+    package="AquaKernel-V3.4-$variant-Kver5.10.275-ExecFix1.zip"
+fi
 (
     cd "$deps/AnyKernel3"
     zip -q -r9 "$source_dir/artifacts/$package" . \
@@ -110,17 +117,24 @@ cp out/arch/arm64/boot/Image.gz artifacts/
 cp out/.config artifacts/kernel.config
 cp out/include/generated/utsrelease.h artifacts/
 cp out/include/generated/uapi/linux/version.h artifacts/linux-version.h
+cp scripts/ci/stable-commits.txt artifacts/stable-commits.txt
 git diff > artifacts/build-source-changes.diff
+if [[ "$variant" == ReSukiSU ]]; then
+    git -C KernelSU diff > artifacts/resukisu-source-changes.diff
+fi
 {
     printf 'Source: Addster09/android_kernel_xiaomi_mt6833 tag AquaV3.4\n'
     printf 'Base commit: d81fee89be1c86979a2421933a0741f55918cc44\n'
     printf 'Build commit: %s\nVariant: %s\n' "$(git rev-parse HEAD)" "$variant"
     printf 'Reported kernel version: 5.10.275\nReal source version: 4.14.357\n'
+    printf 'Selected kernel fixes: MGLRU removal and 64-bit hostless PCM\n'
     printf 'KERNELVERSION = 5$(if 10,.10$(if 275,.275))\n'
     printf 'AnyKernel3: %s\nClang SHA-256: %s\n' "$ANYKERNEL_REV" "$CLANG_SHA256"
     if [[ "$variant" == ReSukiSU ]]; then
         printf 'ReSukiSU: %s\nHook patches: %s\nEverpal patches: %s\n' \
             "$KSU_REV" "$HOOKS_REV" "$PATCHES_REV"
+        printf 'ExecFix1: install SU session FD only after successful SU exec\n'
+        printf 'Descriptor regression: 16 userspace harness cases passed\n'
     fi
     cat artifacts/utsrelease.h
     clang --version
@@ -128,7 +142,10 @@ git diff > artifacts/build-source-changes.diff
 (
     cd artifacts
     sha256sum "$package" Image.gz kernel.config utsrelease.h linux-version.h \
-        build-source-changes.diff build-info.txt > SHA256SUMS
+        build-source-changes.diff build-info.txt stable-commits.txt > SHA256SUMS
+    if [[ "$variant" == ReSukiSU ]]; then
+        sha256sum resukisu-source-changes.diff >> SHA256SUMS
+    fi
 )
 cat artifacts/build-info.txt
 cat artifacts/SHA256SUMS
