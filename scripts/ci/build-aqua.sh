@@ -52,8 +52,11 @@ if [[ "$variant" == ReSukiSU ]]; then
     for hook in "$deps/SU_patch"/Patches/*sh; do
         bash "$hook"
     done
-    patch --batch -p1 < "$deps/SU_patch/Patches/Patch/susfs_patch_to_4.14.patch"
-    for name in defconfig-Enable-KSU-and-SUSFS.patch susfs_patch_taskmmu.patch; do
+    python3 scripts/ci/prepare-susfs.py \
+        "$deps/SU_patch/Patches/Patch/susfs_patch_to_4.14.patch" "$deps/susfs-aqua34.patch"
+    patch --batch --fuzz=0 --dry-run -p1 < "$deps/susfs-aqua34.patch"
+    patch --batch --fuzz=0 -p1 < "$deps/susfs-aqua34.patch"
+    for name in defconfig-Enable-KSU-and-SUSFS.patch; do
         curl --fail --location --retry 4 --retry-all-errors \
             "https://raw.githubusercontent.com/Addster09/EverpalPatches/$PATCHES_REV/KSUPatches/$name" \
             --output "$deps/$name"

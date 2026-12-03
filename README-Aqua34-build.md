@@ -20,7 +20,11 @@ Compilation happens only on GitHub-hosted Ubuntu runners. The workflow
 builds both Vanilla and ReSukiSU using `everpal_defconfig`, Clang 22 and
 the upstream Aqua 3.4 build flags. Root integration uses the same hook and
 SUSFS procedure as the tag's `build.sh`, with dependency revisions pinned
-to snapshots preceding the Aqua 3.4 release. The toolchain archive's
+to snapshots preceding the Aqua 3.4 release. The generic SUSFS patch is
+adapted to Aqua's two-argument vfs_open, statx layout, and split smaps
+implementation, then checked with a dry run and zero patch fuzz. The
+obsolete taskmmu add-on is superseded by the current SUSFS inode-state
+checks in the adapted patch. The toolchain archive's
 SHA-256 is verified before extraction.
 
 Each successful build checks the reported release in both `utsrelease.h`
