@@ -36,7 +36,7 @@ tar -xzf "$deps/clang.tar.gz" -C "$toolchain"
 export PATH="$toolchain/bin:$PATH"
 export CC=clang LD=ld.lld ARCH=arm64
 export KBUILD_BUILD_USER=Zane KBUILD_BUILD_HOST=github-actions
-export KBUILD_BUILD_TIMESTAMP="$(git show -s --format=%cD HEAD)"
+export KBUILD_BUILD_TIMESTAMP="$(LC_ALL=C TZ=UTC git show -s --date=format-local:'%a %b %e %T %Z %Y' --format=%cd HEAD)"
 export CCACHE_DIR="$deps/ccache"
 ccache --max-size=2G
 clang --version
@@ -83,6 +83,7 @@ make_args=(O=out ARCH=arm64 'CC=ccache clang' LD=ld.lld LLVM=1 LLVM_IAS=1
     CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
     'KCFLAGS=-Wno-error=default-const-init-var-unsafe')
 python3 scripts/ci/test-wlan-trx.py "$source_dir"
+python3 scripts/ci/test-kernel-banner.py "$source_dir"
 make "${make_args[@]}" everpal_defconfig
 if [[ "$variant" == ReSukiSU ]]; then
     grep -qx 'CONFIG_KSU=y' out/.config
@@ -101,13 +102,14 @@ assert banner, 'Compiled image does not contain the spoofed release'
 print(header)
 print(banner[0].decode(errors='replace'))
 PY
+python3 scripts/ci/test-kernel-banner.py "$source_dir" out/arch/arm64/boot/Image.gz
 
 fetch_revision https://github.com/Addster09/AnyKernel3.git \
     "$ANYKERNEL_REV" "$deps/AnyKernel3"
 cp out/arch/arm64/boot/Image.gz "$deps/AnyKernel3/Image.gz"
-package="AquaKernel-V3.4-$variant-Kver5.10.275-WifiFix1.zip"
+package="AquaKernel-V3.4-$variant-Kver5.10.275-WifiFix1-BannerFix1.zip"
 if [[ "$variant" == ReSukiSU ]]; then
-    package="AquaKernel-V3.4-$variant-Kver5.10.275-ExecFix1-WifiFix1.zip"
+    package="AquaKernel-V3.4-$variant-Kver5.10.275-ExecFix1-WifiFix1-BannerFix1.zip"
 fi
 (
     cd "$deps/AnyKernel3"
@@ -117,8 +119,11 @@ fi
 cp out/arch/arm64/boot/Image.gz artifacts/
 cp out/.config artifacts/kernel.config
 cp out/include/generated/utsrelease.h artifacts/
+cp out/include/generated/compile.h artifacts/
 cp out/include/generated/uapi/linux/version.h artifacts/linux-version.h
 cp scripts/ci/stable-commits.txt artifacts/stable-commits.txt
+python3 scripts/ci/build-hyperos-vintf.py \
+    scripts/ci/fixtures/hyperos-v816-matrix.5.xml artifacts
 git diff > artifacts/build-source-changes.diff
 if [[ "$variant" == ReSukiSU ]]; then
     git -C KernelSU diff > artifacts/resukisu-source-changes.diff
@@ -131,6 +136,8 @@ fi
     printf 'Selected kernel fixes: MGLRU removal and 64-bit hostless PCM\n'
     printf 'WifiFix1: legacy CONNAC PLE counters, packed TLVs, error propagation\n'
     printf 'WLAN regression: six hardware-stub configurations passed\n'
+    printf 'BannerFix1: bracket compiler annotations for HyperOS Settings parsing\n'
+    printf 'HyperOS boot warning requires the separate VintfCompat1 module\n'
     printf 'KERNELVERSION = 5$(if 10,.10$(if 275,.275))\n'
     printf 'AnyKernel3: %s\nClang SHA-256: %s\n' "$ANYKERNEL_REV" "$CLANG_SHA256"
     if [[ "$variant" == ReSukiSU ]]; then
@@ -144,8 +151,10 @@ fi
 } > artifacts/build-info.txt
 (
     cd artifacts
-    sha256sum "$package" Image.gz kernel.config utsrelease.h linux-version.h \
+    sha256sum "$package" Image.gz kernel.config utsrelease.h compile.h linux-version.h \
         build-source-changes.diff build-info.txt stable-commits.txt > SHA256SUMS
+    sha256sum Aqua-HyperOS-V816-Kver5.10.275-VintfCompat1.zip \
+        VintfCompat1-manifest.json >> SHA256SUMS
     if [[ "$variant" == ReSukiSU ]]; then
         sha256sum resukisu-source-changes.diff >> SHA256SUMS
     fi

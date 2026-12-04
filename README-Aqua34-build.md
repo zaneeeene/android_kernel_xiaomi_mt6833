@@ -99,3 +99,57 @@ failed register reads, readiness, allocation failures, netlink failures,
 record order, lengths, counters and cleanup. GitHub runs it with address and
 undefined-behavior sanitizers. Passing tests or compiling does not establish
 on-device stability. New packages have the suffix `WifiFix1`.
+
+## HyperOS Settings: BannerFix1
+
+The Settings APK from evergreen HyperOS V816.0.1.0.TGBMIXM uses
+`MiuiAboutPhoneUtils.getFormattedKernelVersion`, whose default regular
+expression accepts only one nested compiler annotation in `/proc/version`.
+Clang 22 and LLD each emit their own parenthesized Git revision, causing the
+whole match to fail and Settings to display `Unavailable`.
+
+`scripts/mkcompile_h` now brackets the inner annotations, retaining both
+compiler descriptions, URLs and revisions. The outer banner format and
+reported release `5.10.275` remain. CI uses a reproducible UTC timestamp in
+the conventional kernel date format. The regression check reproduces the
+original failure, exercises the real header-generation script and checks the
+compiled image against HyperOS's default and Indonesia fallback expressions
+and AOSP's uname expression. Packages containing this fix end in `BannerFix1`.
+
+## HyperOS reboot warning: separate VintfCompat1 module
+
+The boot log reports `Vendor interface is incompatible, error=1`, followed
+by `Build fingerprint is not consistent, warning user`. On this Treble device,
+the latter message represents VINTF verification, not fingerprint comparison.
+The device's real libvintf reports that kernel FCM level 5 cannot accept
+5.10.275; the first matrix allowing 5.10 is level 6. Reporting the actual
+4.14.357 makes verification pass. Adding an Android 12 release suffix alone
+still fails the newer kernel config requirements.
+
+The companion `Aqua-HyperOS-V816-Kver5.10.275-VintfCompat1.zip` is a root-manager
+module, **not a recovery-flashable kernel ZIP**. It overlays this ROM's
+framework compatibility matrix 5, adding 5.10.275 as an alias of the existing
+4.14 entries, including all config requirements and conditions. All original
+entries, HAL checks and other compatibility checks remain. It does not add
+5.10 features or certify compatibility with a real 5.10 kernel.
+
+Installation requires Android's root manager with working system-file
+mounting. KernelSU/ReSukiSU needs a mount metamodule (this phone already has
+Magic Mount-rs). The installer checks evergreen, the exact ROM fingerprint,
+the reported release and the original matrix SHA-256. Other ROMs and altered
+matrices are rejected. Install this module separately and reboot when ready.
+Disable/remove it before switching ROM or reverting to an unspoofed kernel;
+removal restores the original matrix view. No original partition file is
+rewritten. The module is not installed automatically by the kernel ZIP.
+
+On-device verification used the installed libvintf inside a private mount
+namespace: original matrix failed; overlay passed; deliberately incorrect
+kernel config and missing required HAL each failed. Outside the namespace,
+the original matrix hash and original VINTF failure were unchanged. This
+establishes the compatibility change, not root-manager mounting at boot;
+the user still needs to install and reboot to validate the warning is gone.
+
+CI includes the module, its manifest and checksums in each kernel artifact.
+The fixture is the exact tested ROM matrix, pinned by SHA-256. The builder
+verifies that every alias retains its original 4.14 rules and that removing
+the added aliases yields the complete original XML structure.
