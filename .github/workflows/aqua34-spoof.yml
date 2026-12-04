@@ -1,4 +1,4 @@
-name: Aqua 3.4 stable fixes - kernel version 5.10.275
+name: Aqua 3.4 stable and Wi-Fi fixes - kernel version 5.10.275
 
 on:
   workflow_dispatch:
@@ -49,7 +49,7 @@ jobs:
       - name: Upload flashable package and verified kernel
         uses: actions/upload-artifact@v4
         with:
-          name: AquaKernel-V3.4-${{ matrix.variant }}-Kver5.10.275${{ matrix.variant == 'ReSukiSU' && '-ExecFix1' || '' }}
+          name: AquaKernel-V3.4-${{ matrix.variant }}-Kver5.10.275${{ matrix.variant == 'ReSukiSU' && '-ExecFix1' || '' }}-WifiFix1
           path: artifacts/
           if-no-files-found: error
           retention-days: 14
@@ -76,6 +76,7 @@ jobs:
             echo "### Aqua Kernel 3.4 / $AQUA_VARIANT"
             echo 'Built from AquaV3.4; reported release 5.10.275; real source 4.14.357.'
             echo 'Includes released MGLRU stability and 64-bit hostless PCM fixes.'
+            echo 'WifiFix1 repairs the legacy CONNAC statistics panic and reply layout.'
             echo 'The release was checked in utsrelease.h and the compiled Image.gz.'
             echo 'Download the matching artifact and extract the inner flashable ZIP.'
             echo 'Boot and BPF compatibility still require testing on the device.'

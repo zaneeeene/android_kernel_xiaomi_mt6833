@@ -82,6 +82,7 @@ PY
 make_args=(O=out ARCH=arm64 'CC=ccache clang' LD=ld.lld LLVM=1 LLVM_IAS=1
     CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
     'KCFLAGS=-Wno-error=default-const-init-var-unsafe')
+python3 scripts/ci/test-wlan-trx.py "$source_dir"
 make "${make_args[@]}" everpal_defconfig
 if [[ "$variant" == ReSukiSU ]]; then
     grep -qx 'CONFIG_KSU=y' out/.config
@@ -104,9 +105,9 @@ PY
 fetch_revision https://github.com/Addster09/AnyKernel3.git \
     "$ANYKERNEL_REV" "$deps/AnyKernel3"
 cp out/arch/arm64/boot/Image.gz "$deps/AnyKernel3/Image.gz"
-package="AquaKernel-V3.4-$variant-Kver5.10.275.zip"
+package="AquaKernel-V3.4-$variant-Kver5.10.275-WifiFix1.zip"
 if [[ "$variant" == ReSukiSU ]]; then
-    package="AquaKernel-V3.4-$variant-Kver5.10.275-ExecFix1.zip"
+    package="AquaKernel-V3.4-$variant-Kver5.10.275-ExecFix1-WifiFix1.zip"
 fi
 (
     cd "$deps/AnyKernel3"
@@ -128,6 +129,8 @@ fi
     printf 'Build commit: %s\nVariant: %s\n' "$(git rev-parse HEAD)" "$variant"
     printf 'Reported kernel version: 5.10.275\nReal source version: 4.14.357\n'
     printf 'Selected kernel fixes: MGLRU removal and 64-bit hostless PCM\n'
+    printf 'WifiFix1: legacy CONNAC PLE counters, packed TLVs, error propagation\n'
+    printf 'WLAN regression: six hardware-stub configurations passed\n'
     printf 'KERNELVERSION = 5$(if 10,.10$(if 275,.275))\n'
     printf 'AnyKernel3: %s\nClang SHA-256: %s\n' "$ANYKERNEL_REV" "$CLANG_SHA256"
     if [[ "$variant" == ReSukiSU ]]; then

@@ -26,6 +26,9 @@
  *******************************************************************************
  */
 #include "precomp.h"
+#if defined(SOC2_1X1) || defined(SOC2_2X2)
+#include "wf_ple.h"
+#endif
 
 #if (CFG_SUPPORT_STATISTICS == 1)
 
@@ -912,7 +915,7 @@ statsCgsGetTlvStatTotalLen(void)
 	return u4TlvLen;
 }
 
-void
+int
 statsTxQueueHdlr(struct GLUE_INFO *prGlueInfo,
 	struct STATS_TRX_TLV_T *prTlvList, uint32_t u4TlvLen)
 {
@@ -925,6 +928,10 @@ statsTxQueueHdlr(struct GLUE_INFO *prGlueInfo,
 	uint32_t u4MsduTokenUsed = 0;
 	uint32_t u4BufLen = 0;
 	uint32_t rStatus;
+	uint32_t u4UsedMask, u4UsedShift, u4RsvdMask, u4RsvdShift;
+
+	if (!prGlueInfo || !prGlueInfo->prAdapter || !prTlvList)
+		return -ENODEV;
 
 	prQueueStat = (struct STATS_TX_QUEUE_STAT_T *)(
 		&prStatTlv->aucBuffer[0]);
@@ -935,31 +942,50 @@ statsTxQueueHdlr(struct GLUE_INFO *prGlueInfo,
 	prQueueStat->u4MsduTokenRsvd = HIF_TX_MSDU_TOKEN_NUM - u4MsduTokenUsed;
 
 	/* ple hif */
+	if (!prAdapter->chip_info || !prAdapter->chip_info->bus_info)
+		return -ENODEV;
 	prBusInfo = prAdapter->chip_info->bus_info;
 	prCr = prBusInfo->prPleTopCr;
-	rCmdAccessReg.u4Address = prCr->rHifPgInfo.u4Addr;
+	if (prCr) {
+		rCmdAccessReg.u4Address = prCr->rHifPgInfo.u4Addr;
+		u4UsedMask = prCr->rHifPgInfoHifSrcCnt.u4Mask;
+		u4UsedShift = prCr->rHifPgInfoHifSrcCnt.u4Shift;
+		u4RsvdMask = prCr->rHifPgInfoHifRsvCnt.u4Mask;
+		u4RsvdShift = prCr->rHifPgInfoHifRsvCnt.u4Shift;
+	} else {
+#if defined(SOC2_1X1) || defined(SOC2_2X2)
+		/* Legacy CONNAC uses the same layout as halShowDmaschInfo(). */
+		rCmdAccessReg.u4Address = PLE_HIF_PG_INFO;
+		u4UsedMask = 0xfff << 16;
+		u4UsedShift = 16;
+		u4RsvdMask = 0xfff;
+		u4RsvdShift = 0;
+#else
+		return -EOPNOTSUPP;
+#endif
+	}
 	rCmdAccessReg.u4Data = 0;
 
 	rStatus = kalIoctl(prGlueInfo, wlanoidQueryMcrRead,
 			&rCmdAccessReg, sizeof(rCmdAccessReg),
 			TRUE, TRUE, TRUE, &u4BufLen);
-	prQueueStat->u4PleHifUsed = ((rCmdAccessReg.u4Data &
-		prCr->rHifPgInfoHifSrcCnt.u4Mask) >>
-		prCr->rHifPgInfoHifSrcCnt.u4Shift);
-	prQueueStat->u4PleHifRsvd = ((rCmdAccessReg.u4Data &
-		prCr->rHifPgInfoHifRsvCnt.u4Mask) >>
-		prCr->rHifPgInfoHifRsvCnt.u4Shift);
+	if (rStatus != WLAN_STATUS_SUCCESS)
+		return -EIO;
+	prQueueStat->u4PleHifUsed =
+		(rCmdAccessReg.u4Data & u4UsedMask) >> u4UsedShift;
+	prQueueStat->u4PleHifRsvd =
+		(rCmdAccessReg.u4Data & u4RsvdMask) >> u4RsvdShift;
 
 	prStatTlv->u4Tag = STATS_TX_TAG_QUEUE;
 	prStatTlv->u4Len = u4TlvLen;
-	prTlvList += u4TlvLen;
 	DBGLOG(TX, TRACE, "len=%u Msdu=[%u/%u] PLE Hif=[0x%03x/0x%03x]\n",
 		u4TlvLen, prQueueStat->u4MsduTokenUsed,
 		prQueueStat->u4MsduTokenRsvd,
 		prQueueStat->u4PleHifUsed, prQueueStat->u4PleHifRsvd);
+	return 0;
 }
 
-void
+int
 statsTxTlvBss0Hdlr(struct GLUE_INFO *prGlueInfo,
 	struct STATS_TRX_TLV_T *prTlvList, uint32_t u4TlvLen)
 {
@@ -997,13 +1023,13 @@ statsTxTlvBss0Hdlr(struct GLUE_INFO *prGlueInfo,
 	prBssStat->u8AckFail = u8AckFail;
 	prStatTlv->u4Tag = STATS_TX_TAG_BSS0;
 	prStatTlv->u4Len = u4TlvLen;
-	prTlvList += u4TlvLen;
 	DBGLOG(TX, TRACE, "Bss0 len=%u retry=%lu RtsFail=%lu AckFail=%lu\n",
 		u4TlvLen, prBssStat->u8Retry, prBssStat->u8RtsFail,
 		prBssStat->u8AckFail);
+	return 0;
 }
 
-void
+int
 statsTxTimeHdlr(struct GLUE_INFO *prGlueInfo,
 	struct STATS_TRX_TLV_T *prTlvList, uint32_t u4TlvLen)
 {
@@ -1037,7 +1063,6 @@ statsTxTimeHdlr(struct GLUE_INFO *prGlueInfo,
 #endif
 	prStatTlv->u4Tag = STATS_TX_TAG_TIME;
 	prStatTlv->u4Len = u4TlvLen;
-	prTlvList += u4TlvLen;
 	DBGLOG(TX, TRACE,
 		"Time len=%u success=%u/%u/%u/%u/%u fail=%u/%u/%u/%u/%u\n",
 		u4TlvLen, prTimeStat->au4Success[0], prTimeStat->au4Success[1],
@@ -1045,9 +1070,10 @@ statsTxTimeHdlr(struct GLUE_INFO *prGlueInfo,
 		prTimeStat->au4Success[4], prTimeStat->au4Fail[0],
 		prTimeStat->au4Fail[1], prTimeStat->au4Fail[2],
 		prTimeStat->au4Fail[3], prTimeStat->au4Fail[4]);
+	return 0;
 }
 
-void
+int
 statsRxReorderDropHdlr(struct GLUE_INFO *prGlueInfo,
 	struct STATS_TRX_TLV_T *prTlvList, uint32_t u4TlvLen)
 {
@@ -1059,12 +1085,12 @@ statsRxReorderDropHdlr(struct GLUE_INFO *prGlueInfo,
 		RX_REORDER_BEHIND_DROP_COUNT);
 	prStatTlv->u4Tag = STATS_RX_TAG_REORDER_DROP;
 	prStatTlv->u4Len = u4TlvLen;
-	prTlvList += u4TlvLen;
 	DBGLOG(RX, TRACE, "ReorderDrop len=%u val=%lu\n", u4TlvLen,
 		*pu8RxReorderDrop);
+	return 0;
 }
 
-void
+int
 statsCgsB0IdleSlotHdlr(struct GLUE_INFO *prGlueInfo,
 	struct STATS_TRX_TLV_T *prTlvList, uint32_t u4TlvLen)
 {
@@ -1078,12 +1104,12 @@ statsCgsB0IdleSlotHdlr(struct GLUE_INFO *prGlueInfo,
 		*pu8B0IdleSlot = prLinkQualityInfo->u8IdleSlotCount;
 	prStatTlv->u4Tag = STATS_CGS_TAG_B0_IDLE_SLOT;
 	prStatTlv->u4Len = u4TlvLen;
-	prTlvList += u4TlvLen;
 	DBGLOG(TX, TRACE, "B0IdleSlot len=%u val=%lu\n", u4TlvLen,
 		*pu8B0IdleSlot);
+	return 0;
 }
 
-void
+int
 statsCgsAirLatHdlr(struct GLUE_INFO *prGlueInfo,
 	struct STATS_TRX_TLV_T *prTlvList, uint32_t u4TlvLen)
 {
@@ -1149,58 +1175,85 @@ statsCgsAirLatHdlr(struct GLUE_INFO *prGlueInfo,
 #endif
 	prStatTlv->u4Tag = STATS_CGS_TAG_AIR_LAT;
 	prStatTlv->u4Len = u4TlvLen;
-	prTlvList += u4TlvLen;
 	DBGLOG(TX, TRACE, "AirLat len=%u lvl=%u/%u/%u/%u cnt=%u/%u/%u/%u/%u\n",
 		u4TlvLen, prAirLat->au4AirLatLvl[0], prAirLat->au4AirLatLvl[1],
 		prAirLat->au4AirLatLvl[2], prAirLat->au4AirLatLvl[3],
 		prAirLat->au4AirLatMpdu[0], prAirLat->au4AirLatMpdu[1],
 		prAirLat->au4AirLatMpdu[2], prAirLat->au4AirLatMpdu[3],
 		prAirLat->au4AirLatMpdu[4]);
+	return 0;
 }
 
-void
+int
 statsGetTxInfoHdlr(struct GLUE_INFO *prGlueInfo,
 	struct STATS_TRX_TLV_T *paucTxTlvList)
 {
 	uint32_t u4TlvIdx = 0;
 	uint32_t u4TlvLen = 0;
 	struct STATS_TRX_TLV_T *prTlvList = paucTxTlvList;
+	int ret;
+
+	if (!prGlueInfo || !prGlueInfo->prAdapter || !prTlvList)
+		return -ENODEV;
 
 	for (u4TlvIdx = 0; u4TlvIdx < STATS_TX_TAG_MAX_NUM; u4TlvIdx++) {
 		u4TlvLen = apfnTxTbl[u4TlvIdx].pfnTlvGetLen();
-		apfnTxTbl[u4TlvIdx].pfnStstsTlvHdl(prGlueInfo,
+		ret = apfnTxTbl[u4TlvIdx].pfnStstsTlvHdl(prGlueInfo,
 			prTlvList, u4TlvLen);
+		if (ret)
+			return ret;
+		prTlvList = (struct STATS_TRX_TLV_T *)
+			((uint8_t *)prTlvList + u4TlvLen);
 	}
+	return 0;
 }
 
-void
+int
 statsGetRxInfoHdlr(struct GLUE_INFO *prGlueInfo,
 	struct STATS_TRX_TLV_T *paucRxTlvList)
 {
 	uint32_t u4TlvIdx = 0;
 	uint32_t u4TlvLen = 0;
 	struct STATS_TRX_TLV_T *prTlvList = paucRxTlvList;
+	int ret;
+
+	if (!prGlueInfo || !prGlueInfo->prAdapter || !prTlvList)
+		return -ENODEV;
 
 	for (u4TlvIdx = 0; u4TlvIdx < STATS_RX_TAG_MAX_NUM; u4TlvIdx++) {
 		u4TlvLen = apfnRxTbl[u4TlvIdx].pfnTlvGetLen();
-		apfnRxTbl[u4TlvIdx].pfnStstsTlvHdl(prGlueInfo,
+		ret = apfnRxTbl[u4TlvIdx].pfnStstsTlvHdl(prGlueInfo,
 			prTlvList, u4TlvLen);
+		if (ret)
+			return ret;
+		prTlvList = (struct STATS_TRX_TLV_T *)
+			((uint8_t *)prTlvList + u4TlvLen);
 	}
+	return 0;
 }
 
-void
+int
 statsGetCgsInfoHdlr(struct GLUE_INFO *prGlueInfo,
 	struct STATS_TRX_TLV_T *paucCgsTlvList)
 {
 	uint32_t u4TlvIdx = 0;
 	uint32_t u4TlvLen = 0;
 	struct STATS_TRX_TLV_T *prTlvList = paucCgsTlvList;
+	int ret;
+
+	if (!prGlueInfo || !prGlueInfo->prAdapter || !prTlvList)
+		return -ENODEV;
 
 	for (u4TlvIdx = 0; u4TlvIdx < STATS_CGS_TAG_MAX_NUM; u4TlvIdx++) {
 		u4TlvLen = apfnCgsTbl[u4TlvIdx].pfnTlvGetLen();
-		apfnCgsTbl[u4TlvIdx].pfnStstsTlvHdl(prGlueInfo,
+		ret = apfnCgsTbl[u4TlvIdx].pfnStstsTlvHdl(prGlueInfo,
 			prTlvList, u4TlvLen);
+		if (ret)
+			return ret;
+		prTlvList = (struct STATS_TRX_TLV_T *)
+			((uint8_t *)prTlvList + u4TlvLen);
 	}
+	return 0;
 }
 
 #endif /* CFG_SUPPORT_STATISTICS */

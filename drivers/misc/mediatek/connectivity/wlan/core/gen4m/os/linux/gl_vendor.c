@@ -3011,18 +3011,20 @@ int mtk_cfg80211_vendor_get_trx_stats(struct wiphy *wiphy,
 
 	struct STATS_TRX_TLV_T *aucTlvList = NULL;
 
-	ASSERT(wiphy && wdev);
+	if (!wiphy || !wdev)
+		return -EINVAL;
 	DBGLOG(REQ, TRACE, "data_len=%d, iftype=%d\n", data_len, wdev->iftype);
 
 	WIPHY_PRIV(wiphy, prGlueInfo);
 	if (!prGlueInfo)
 		return i4Status;
 
-	if (!prGlueInfo->prAdapter)
-		return -EFAULT;
+	if (!prGlueInfo->prAdapter || !prGlueInfo->u4ReadyFlag)
+		return -ENODEV;
 
 	skb = cfg80211_vendor_cmd_alloc_reply_skb(wiphy,
-		u4TxTlvSize + u4RxTlvSize + u4CgsTlvSize);
+		nla_total_size(u4TxTlvSize) + nla_total_size(u4RxTlvSize) +
+		nla_total_size(u4CgsTlvSize));
 	if (!skb) {
 		DBGLOG(REQ, ERROR, "Allocate skb failed\n");
 		return -ENOMEM;
@@ -3036,21 +3038,30 @@ int mtk_cfg80211_vendor_get_trx_stats(struct wiphy *wiphy,
 		goto err_handle_label;
 	}
 	kalMemZero(aucTlvList, u4MaxTlvSize);
-	statsGetTxInfoHdlr(prGlueInfo, aucTlvList);
+	i4Status = statsGetTxInfoHdlr(prGlueInfo, aucTlvList);
+	if (i4Status)
+		goto err_handle_label;
+	i4Status = -EMSGSIZE;
 	if (unlikely(nla_put(skb, WIFI_ATTRIBUTE_STATS_TX,
 		     u4TxTlvSize, aucTlvList) < 0))
 		goto err_handle_label;
 
 	/* rx tlv */
 	kalMemZero(aucTlvList, u4MaxTlvSize);
-	statsGetRxInfoHdlr(prGlueInfo, aucTlvList);
+	i4Status = statsGetRxInfoHdlr(prGlueInfo, aucTlvList);
+	if (i4Status)
+		goto err_handle_label;
+	i4Status = -EMSGSIZE;
 	if (unlikely(nla_put(skb, WIFI_ATTRIBUTE_STATS_RX,
 			     u4RxTlvSize, aucTlvList) < 0))
 		goto err_handle_label;
 
 	/* cgstn tlv */
 	kalMemZero(aucTlvList, u4MaxTlvSize);
-	statsGetCgsInfoHdlr(prGlueInfo, aucTlvList);
+	i4Status = statsGetCgsInfoHdlr(prGlueInfo, aucTlvList);
+	if (i4Status)
+		goto err_handle_label;
+	i4Status = -EMSGSIZE;
 	if (unlikely(nla_put(skb, WIFI_ATTRIBUTE_STATS_CGS,
 			     u4CgsTlvSize, aucTlvList) < 0))
 		goto err_handle_label;

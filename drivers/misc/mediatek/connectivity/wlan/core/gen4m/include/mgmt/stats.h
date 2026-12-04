@@ -66,7 +66,7 @@ struct STATS_TRX_TLV_T {
 	uint8_t  aucBuffer[0];
 };
 
-typedef void(*PFN_STATS_HANDLE)(struct GLUE_INFO*,
+typedef int(*PFN_STATS_HANDLE)(struct GLUE_INFO*,
 	struct STATS_TRX_TLV_T*, uint32_t);
 typedef uint32_t(*PFN_STATS_GET_LENGTH)(void);
 
@@ -132,19 +132,19 @@ uint32_t statsTxGetTimeLen(void);
 /* congestion tlv length */
 uint32_t statsCgsGetAirLatLen(void);
 
-void statsTxQueueHdlr(struct GLUE_INFO *prGlueInfo,
+int statsTxQueueHdlr(struct GLUE_INFO *prGlueInfo,
 	struct STATS_TRX_TLV_T *prTlvList, uint32_t u4TlvLen);
-void statsTxTlvBss0Hdlr(struct GLUE_INFO *prGlueInfo,
+int statsTxTlvBss0Hdlr(struct GLUE_INFO *prGlueInfo,
 	struct STATS_TRX_TLV_T *prTlvList, uint32_t u4TlvLen);
-void statsTxTimeHdlr(struct GLUE_INFO *prGlueInfo,
-	struct STATS_TRX_TLV_T *prTlvList, uint32_t u4TlvLen);
-
-void statsRxReorderDropHdlr(struct GLUE_INFO *prGlueInfo,
+int statsTxTimeHdlr(struct GLUE_INFO *prGlueInfo,
 	struct STATS_TRX_TLV_T *prTlvList, uint32_t u4TlvLen);
 
-void statsCgsB0IdleSlotHdlr(struct GLUE_INFO *prGlueInfo,
+int statsRxReorderDropHdlr(struct GLUE_INFO *prGlueInfo,
 	struct STATS_TRX_TLV_T *prTlvList, uint32_t u4TlvLen);
-void statsCgsAirLatHdlr(struct GLUE_INFO *prGlueInfo,
+
+int statsCgsB0IdleSlotHdlr(struct GLUE_INFO *prGlueInfo,
+	struct STATS_TRX_TLV_T *prTlvList, uint32_t u4TlvLen);
+int statsCgsAirLatHdlr(struct GLUE_INFO *prGlueInfo,
 	struct STATS_TRX_TLV_T *prTlvList, uint32_t u4TlvLen);
 
 /*******************************************************************************
@@ -204,11 +204,11 @@ uint32_t statsTxGetTlvStatTotalLen(void);
 uint32_t statsRxGetTlvStatTotalLen(void);
 uint32_t statsCgsGetTlvStatTotalLen(void);
 
-void statsGetTxInfoHdlr(struct GLUE_INFO *prGlueInfo,
+int statsGetTxInfoHdlr(struct GLUE_INFO *prGlueInfo,
 	struct STATS_TRX_TLV_T *paucTxTlvList);
-void statsGetRxInfoHdlr(struct GLUE_INFO *prGlueInfo,
+int statsGetRxInfoHdlr(struct GLUE_INFO *prGlueInfo,
 	struct STATS_TRX_TLV_T *paucRxTlvList);
-void statsGetCgsInfoHdlr(struct GLUE_INFO *prGlueInfo,
+int statsGetCgsInfoHdlr(struct GLUE_INFO *prGlueInfo,
 	struct STATS_TRX_TLV_T *paucCgsTlvList);
 
 /* End of stats.h */

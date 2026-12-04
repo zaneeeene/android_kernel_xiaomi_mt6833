@@ -68,4 +68,34 @@ The runner executes 16 userspace regression cases using the actual exec
 snippets and pinned ReSukiSU post-exec callback with kernel stubs. The original
 integration reproduces the ordinary-exec leak; the corrected integration
 passes the cases. These tests establish control flow, not device bootability
-or BPF compatibility. The corrected package ends with `-ExecFix1.zip`.
+or BPF compatibility. The root correction is identified by `ExecFix1`.
+
+## Wi-Fi statistics panic: WifiFix1
+
+The port booted after ExecFix1 but panicked during setup while an Oplus
+vendor process queried Wi-Fi statistics. The captured call trace is
+`statsGetTxInfoHdlr -> mtk_cfg80211_vendor_get_trx_stats -> nl80211_vendor_cmd`.
+The faulting load uses a null PLE register descriptor at offset 0x1b0.
+
+The SOC2_1X1/SOC2_2X2 backend does not populate bus_info->prPleTopCr. Its
+existing halShowDmaschInfo implementation instead uses PLE_HIF_PG_INFO,
+decoding used pages from bits 27:16 and reserved pages from bits 11:0.
+The statistics path now uses that same register layout on those backends;
+other backends retain their register descriptor. Missing unsupported
+descriptors and failed register reads return errors rather than fabricated
+counters. Wi-Fi functionality remains enabled.
+
+The statistics serializers now advance their TLV cursor in bytes after each
+record, preserve the existing record-length convention, and propagate errors
+to the vendor command. The netlink reply reserves each attribute's header
+and alignment, rejects unavailable driver state and frees partial replies
+on error. This also fixes overwritten TX/congestion records and short reply
+allocations in the same path.
+
+The build runs six configurations of a userspace harness that compiles the
+actual serializer and vendor-command functions with hardware/kernel stubs.
+It covers legacy descriptors, descriptor-based chips, unsupported hardware,
+failed register reads, readiness, allocation failures, netlink failures,
+record order, lengths, counters and cleanup. GitHub runs it with address and
+undefined-behavior sanitizers. Passing tests or compiling does not establish
+on-device stability. New packages have the suffix `WifiFix1`.
