@@ -23,6 +23,7 @@
 #include <linux/interrupt.h>
 #include <linux/spinlock.h>
 #include <linux/rcupdate.h>
+#include <linux/oplus_fdleak.h>
 #include <linux/close_range.h>
 #include <linux/workqueue.h>
 
@@ -559,6 +560,8 @@ repeat:
 
 out:
 	spin_unlock(&files->file_lock);
+	if (unlikely(error == -EMFILE))
+		oplus_fdleak_report();
 	return error;
 }
 

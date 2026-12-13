@@ -60,6 +60,7 @@
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/nsproxy.h>
+#include <linux/oplus_hans.h>
 #include <linux/poll.h>
 #include <linux/debugfs.h>
 #include <linux/rbtree.h>
@@ -77,6 +78,9 @@
 #include <uapi/linux/eventpoll.h>
 
 #include <asm/cacheflush.h>
+#ifdef CONFIG_OPLUS_HANS
+#include <asm/unaligned.h>
+#endif
 
 #include "binder_alloc.h"
 #include "binder_internal.h"
@@ -3590,6 +3594,105 @@ static struct binder_node *binder_get_node_refs_for_txn(
 	return target_node;
 }
 
+#ifdef CONFIG_OPLUS_HANS
+static void binder_hans_report(struct binder_proc *proc,
+			       struct binder_proc *target, struct binder_transaction *t,
+			       bool reply)
+{
+	/* StrictMode, work source, vendor tag, then the UTF-16 length. */
+	enum { parcel_header = 16, parcel_read = 294 };
+	char token[(parcel_read - parcel_header) / 2 + 1] = {};
+	u8 parcel[parcel_read];
+	size_t bytes, index, len, chars;
+	u32 token_length;
+	bool oneway = t->flags & TF_ONE_WAY;
+
+	if (!oplus_hans_binder_target(proc->tsk, target->tsk, false))
+		return;
+	if (!reply && oneway) {
+		bytes = min_t(size_t, t->buffer->data_size, sizeof(parcel));
+		if (bytes > parcel_header) {
+			binder_alloc_copy_from_buffer(&target->alloc, parcel,
+						      t->buffer, 0, bytes);
+			token_length = get_unaligned_le32(parcel + parcel_header - sizeof(u32));
+			chars = min_t(size_t, token_length, (bytes - parcel_header) / 2);
+			for (len = 0; len < chars; len++) {
+				index = parcel_header + len * 2;
+				if (parcel[index] < ' ' || parcel[index] > '~' ||
+				    parcel[index + 1])
+					break;
+				token[len] = parcel[index];
+			}
+		}
+	}
+	oplus_hans_binder_event(proc->tsk, target->tsk, reply, oneway, t->code, token);
+}
+
+static bool binder_hans_work_pending(struct list_head *todo)
+{
+	struct binder_work *work;
+
+	list_for_each_entry(work, todo, entry) {
+		if (work->type == BINDER_WORK_TRANSACTION) {
+			struct binder_transaction *t =
+				container_of(work, struct binder_transaction, work);
+
+			if (!(t->flags & TF_ONE_WAY))
+				return true;
+		} else if (work->type != BINDER_WORK_TRANSACTION_COMPLETE &&
+			   work->type != BINDER_WORK_NODE) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool binder_hans_pending_ilocked(struct binder_proc *proc)
+{
+	struct rb_node *node;
+
+	if (binder_hans_work_pending(&proc->todo))
+		return true;
+
+	for (node = rb_first(&proc->threads); node; node = rb_next(node)) {
+		struct binder_thread *thread = rb_entry(node, struct binder_thread,
+							rb_node);
+		struct binder_transaction *t = thread->transaction_stack;
+		bool incoming;
+
+		if (binder_hans_work_pending(&thread->todo))
+			return true;
+		if (!t)
+			continue;
+		spin_lock(&t->lock);
+		incoming = t->to_thread == thread;
+		spin_unlock(&t->lock);
+		if (incoming)
+			return true;
+	}
+	return false;
+}
+
+void oplus_hans_binder_query(uid_t uid)
+{
+	struct binder_proc *proc;
+
+	mutex_lock(&binder_procs_lock);
+	hlist_for_each_entry(proc, &binder_procs, proc_node) {
+		bool pending;
+
+		if (from_kuid(&init_user_ns, task_uid(proc->tsk)) != uid)
+			continue;
+		binder_inner_proc_lock(proc);
+		pending = binder_hans_pending_ilocked(proc);
+		binder_inner_proc_unlock(proc);
+		if (pending)
+			oplus_hans_binder_pending(uid);
+	}
+	mutex_unlock(&binder_procs_lock);
+}
+#endif
+
 static void binder_transaction(struct binder_proc *proc,
 			       struct binder_thread *thread,
 			       struct binder_transaction_data *tr, int reply,
@@ -3950,6 +4053,15 @@ static void binder_transaction(struct binder_proc *proc,
 	t->buffer = binder_alloc_new_buf(&target_proc->alloc, tr->data_size,
 		tr->offsets_size, extra_buffers_size,
 		!reply && (t->flags & TF_ONE_WAY), current->tgid);
+#ifdef CONFIG_OPLUS_HANS
+	if (!reply && (t->flags & TF_ONE_WAY) &&
+	    (!IS_ERR(t->buffer) || PTR_ERR(t->buffer) == -ENOSPC) &&
+	    READ_ONCE(target_proc->alloc.free_async_space) <
+		    READ_ONCE(target_proc->alloc.buffer_size) / 10 &&
+	    oplus_hans_binder_target(proc->tsk, target_proc->tsk, false))
+		oplus_hans_binder_event(proc->tsk, target_proc->tsk, false, true,
+					-1, "free_buffer_full");
+#endif
 	if (IS_ERR(t->buffer)) {
 		/*
 		 * -ESRCH indicates VMA cleared. The target is dying.
@@ -4223,6 +4335,9 @@ static void binder_transaction(struct binder_proc *proc,
 			goto err_bad_object_type;
 		}
 	}
+#ifdef CONFIG_OPLUS_HANS
+	binder_hans_report(proc, target_proc, t, reply);
+#endif
 	tcomplete->type = BINDER_WORK_TRANSACTION_COMPLETE;
 	t->work.type = BINDER_WORK_TRANSACTION;
 

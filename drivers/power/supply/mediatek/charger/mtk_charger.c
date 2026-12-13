@@ -50,6 +50,7 @@
 #include <linux/fs.h>
 #include <linux/sched.h>
 #include <linux/poll.h>
+#include <linux/oplus_charger.h>
 #include <linux/power_supply.h>
 #include <linux/pm_wakeup.h>
 #include <linux/time.h>
@@ -237,6 +238,16 @@ void _wake_up_charger(struct charger_manager *info)
 	spin_unlock_irqrestore(&info->slock, flags);
 	info->charger_thread_timeout = true;
 	wake_up_interruptible(&info->wait_que);
+}
+
+/* Oplus charger class (drivers/oplus/charger.c) wakes the manager through
+ * this wrapper so a pause vote takes effect without waiting for the next
+ * CHARGING_INTERVAL poll. pinfo is set during probe before the oplus
+ * charger class devices are usable.
+ */
+void mtk_charger_wake_up(void)
+{
+	_wake_up_charger(pinfo);
 }
 
 /* charger_manager ops  */
@@ -2118,6 +2129,8 @@ static void charger_check_status(struct charger_manager *info)
 	if (info->vbusov_stat)
 		charging = false;
 	if (info->sc.disable_charger == true)
+		charging = false;
+	if (oplus_charger_paused())
 		charging = false;
 
 stop_charging:

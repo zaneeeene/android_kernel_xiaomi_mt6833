@@ -36,6 +36,7 @@
 #include <linux/freezer.h>
 #include <linux/pid_namespace.h>
 #include <linux/nsproxy.h>
+#include <linux/oplus_hans.h>
 #include <linux/user_namespace.h>
 #include <linux/uprobes.h>
 #include <linux/compat.h>
@@ -1220,11 +1221,15 @@ int do_send_sig_info(int sig, struct siginfo *info, struct task_struct *p,
 {
 	unsigned long flags;
 	int ret = -ESRCH;
+	bool report = false;
 
 	if (lock_task_sighand(p, &flags)) {
+		report = oplus_hans_signal_target(p, sig);
 		ret = send_signal(sig, info, p, group);
 		unlock_task_sighand(p, &flags);
 	}
+	if (report && !ret)
+		oplus_hans_signal_event(p, sig);
 
 	return ret;
 }

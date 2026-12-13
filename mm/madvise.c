@@ -24,6 +24,9 @@
 #include <linux/swapops.h>
 #include <linux/shmem_fs.h>
 #include <linux/mmu_notifier.h>
+#ifdef CONFIG_NANDSWAP
+#include <linux/nandswap.h>
+#endif
 
 #include <asm/tlb.h>
 
@@ -192,7 +195,10 @@ out:
 }
 
 #ifdef CONFIG_SWAP
-static int swapin_walk_pmd_entry(pmd_t *pmd, unsigned long start,
+#ifndef CONFIG_NANDSWAP
+static
+#endif
+int swapin_walk_pmd_entry(pmd_t *pmd, unsigned long start,
 	unsigned long end, struct mm_walk *walk)
 {
 	pte_t *orig_pte;

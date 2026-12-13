@@ -28,6 +28,9 @@
  */
 
 #include <linux/swap_slots.h>
+#ifdef CONFIG_NANDSWAP
+#include <linux/nandswap.h>
+#endif
 #include <linux/cpu.h>
 #include <linux/cpumask.h>
 #include <linux/vmalloc.h>
@@ -324,6 +327,12 @@ swp_entry_t get_swap_page(struct page *page)
 	 * The alloc path here does not touch cache->slots_ret
 	 * so cache->free_lock is not taken.
 	 */
+#ifdef CONFIG_NANDSWAP
+	if (current_is_nswapoutd()) {
+		get_swap_pages(1, false, &entry);
+		return entry;
+	}
+#endif
 	cache = raw_cpu_ptr(&swp_slots);
 
 	if (check_cache_active()) {

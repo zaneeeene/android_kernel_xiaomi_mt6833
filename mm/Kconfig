@@ -808,3 +808,36 @@ config PERCPU_STATS
 	  This feature collects and exposes statistics via debugfs. The
 	  information includes global and per chunk statistics, which can
 	  be used to help understand percpu memory usage.
+
+config NANDSWAP
+	bool "OPlus process-directed NAND swap"
+	depends on ARM64 && SWAP && PROC_FS && ADVISE_SYSCALLS && !NUMA
+	help
+	  Enable the OPlus process reclaim interface for a dedicated swap area
+	  registered at priority 2020. Userspace must explicitly enable reclaim.
+
+config NANDSWAP_DEBUG
+	bool "Oplus NAND swap debug logging"
+	depends on NANDSWAP
+
+config PROCESS_RECLAIM_ENHANCE
+	bool "Oplus process memory reclaim"
+	depends on MMU && SWAP && PROC_FS && !NUMA
+	help
+	  Provide the Oplus /proc/process_reclaim interface for privileged
+	  userspace to reclaim a selected process's memory.
+
+config PROACTIVE_COMPACT
+	bool "Oplus fragmentation reporting"
+	depends on COMPACTION && PROC_FS
+	help
+	  Report whether external fragmentation exceeds the Oplus compaction
+	  threshold through /proc/oplus_mem/fragmentation_index.
+
+config OPLUS_FEATURE_ZRAM_OPT
+	bool "Oplus zram reclaim policy"
+	depends on ZRAM=y && SWAP
+	help
+	  Use separate Oplus swappiness values for global background and
+	  direct reclaim. Also apply the Oplus inactive LRU and congestion
+	  policies.

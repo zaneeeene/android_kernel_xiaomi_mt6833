@@ -254,6 +254,15 @@ config MTK_SENSOR_ARCHITECTURE
 source "drivers/misc/mediatek/elliptic/Kconfig"
 source "drivers/misc/mediatek/sensors-1.0/Kconfig"
 source "drivers/misc/mediatek/sensor/2.0/Kconfig"
+
+config OPLUS_PICKUP_COMPAT
+	bool "Oplus pickup sensor interface"
+	depends on MTK_SENSOR_ARCHITECTURE = "2.0"
+	depends on MTK_SENSOR_SUPPORT=y && CUSTOM_KERNEL_SENSORHUB=y
+	depends on NANOHUB=y && NANOHUB_MTK_IPI=y
+	help
+	  Expose the Oplus virtual pickup sensor using the MediaTek pickup gesture.
+
 endmenu  # Sensors
 
 menu "Modem & Connectivity"

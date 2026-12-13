@@ -1,0 +1,52 @@
+menu "Oplus userspace compatibility"
+
+config OPLUS_THEIA
+	bool "Oplus Theia display timeout reporting"
+	depends on NET && INPUT && FB
+	help
+	  Report power-key display timeouts over the Oplus Theia
+	  generic netlink interface.
+
+config OPLUS_FDLEAK
+	bool "Oplus file descriptor exhaustion reporting"
+	depends on PROC_FS && TRACING
+	help
+	  Report per-process file descriptor exhaustion through the Oplus
+	  fdleak trace event when enabled through /proc/fdleak_detect.
+
+config OPLUS_WIFI_SWTP
+	bool "Oplus SWTP status"
+	depends on MTK_ECCCI_DRIVER=y && PROC_FS
+	help
+	  Expose the MediaTek antenna switch driver's current state at
+	  /proc/swtp_status_value for Oplus userspace.
+
+config OPLUS_CHG_COMPAT
+	bool "Oplus charging controls and telemetry"
+	depends on POWER_SUPPLY=y && MTK_CHARGER=y
+	help
+	  Expose battery and charger telemetry and the charging pause
+	  controls through the Oplus charger class.
+
+config OPLUS_MIDAS
+	bool "Oplus MIDAS CPU and memory accounting"
+	depends on 64BIT && CPU_FREQ_TIMES && MMU
+	help
+	  Provide the MIDAS CPU and process memory snapshots used by
+	  Oplus userspace.
+
+config OPLUS_HANS
+	bool "Oplus Hans freezer notifications"
+	depends on ANDROID_BINDER_IPC=y && CGROUP_FREEZER && INET && NETFILTER
+	help
+	  Provide the Hans netlink interface for Binder, signal and packet
+	  activity used by the Oplus userspace freezer.
+
+config OPLUS_PATCH
+	bool "Oplus diagnostic probe controls"
+	depends on KPROBES && KRETPROBES && PROC_FS
+	help
+	  Provide the Oplus kprobe control and log nodes for the built-in
+	  file open and descriptor allocation probes. Probes start disabled.
+
+endmenu

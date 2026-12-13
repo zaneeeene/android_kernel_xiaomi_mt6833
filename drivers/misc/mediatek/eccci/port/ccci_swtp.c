@@ -20,6 +20,8 @@
 #include <linux/of_irq.h>
 #include <linux/of_address.h>
 #include <linux/of_gpio.h>
+#include <linux/proc_fs.h>
+#include <linux/seq_file.h>
 
 #include <mt-plat/mtk_boot_common.h>
 #include "ccci_debug.h"
@@ -37,6 +39,28 @@ const struct of_device_id swtp_of_match[] = {
 struct swtp_t swtp_data[SWTP_MAX_SUPPORT_MD];
 static const char rf_name[] = "RF_cable";
 #define MAX_RETRY_CNT 3
+
+#ifdef CONFIG_OPLUS_WIFI_SWTP
+static int swtp_status_show(struct seq_file *m, void *v)
+{
+	struct swtp_t *swtp = m->private;
+
+	seq_printf(m, "%d\n", READ_ONCE(swtp->tx_power_mode));
+	return 0;
+}
+
+static int swtp_status_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, swtp_status_show, PDE_DATA(inode));
+}
+
+static const struct file_operations swtp_status_fops = {
+	.open = swtp_status_open,
+	.read = seq_read,
+	.llseek = seq_lseek,
+	.release = single_release,
+};
+#endif
 
 static int swtp_send_tx_power(struct swtp_t *swtp)
 {
@@ -197,6 +221,9 @@ static void swtp_init_delayed_work(struct work_struct *work)
 #endif
 	u32 ints1[2] = { 0, 0 };
 	struct device_node *node = NULL;
+#ifdef CONFIG_OPLUS_WIFI_SWTP
+	bool irq_registered = false;
+#endif
 
 	CCCI_NORMAL_LOG(-1, SYS, "%s start\n", __func__);
 	CCCI_BOOTUP_LOG(-1, SYS, "%s start\n", __func__);
@@ -214,14 +241,15 @@ static void swtp_init_delayed_work(struct work_struct *work)
 		swtp_data[md_id].gpio_state[i] = SWTP_EINT_PIN_PLUG_OUT;
 
 	for (i = 0; i < MAX_PIN_NUM; i++) {
-		node = of_find_matching_node(NULL, &swtp_of_match[i]);
-		if (node) {
+		node = of_find_compatible_node(NULL, NULL, swtp_of_match[i].compatible);
+		if (node && of_device_is_available(node)) {
 			ret = of_property_read_u32_array(node, "debounce",
 				ints, ARRAY_SIZE(ints));
 			if (ret) {
 				CCCI_LEGACY_ERR_LOG(md_id, SYS,
 					"%s:swtp%d get debounce fail\n",
 					__func__, i);
+				of_node_put(node);
 				break;
 			}
 
@@ -231,6 +259,7 @@ static void swtp_init_delayed_work(struct work_struct *work)
 				CCCI_LEGACY_ERR_LOG(md_id, SYS,
 					"%s:swtp%d get interrupts fail\n",
 					__func__, i);
+				of_node_put(node);
 				break;
 			}
 #ifdef CONFIG_MTK_EIC /* for chips before mt6739 */
@@ -245,6 +274,7 @@ static void swtp_init_delayed_work(struct work_struct *work)
 				swtp_data[md_id].setdebounce[i]);
 			swtp_data[md_id].eint_type[i] = ints1[1];
 			swtp_data[md_id].irq[i] = irq_of_parse_and_map(node, 0);
+			of_node_put(node);
 
 			ret = request_irq(swtp_data[md_id].irq[i],
 				swtp_irq_handler, IRQF_TRIGGER_NONE,
@@ -254,9 +284,14 @@ static void swtp_init_delayed_work(struct work_struct *work)
 				CCCI_LEGACY_ERR_LOG(md_id, SYS,
 					"swtp%d-eint IRQ LINE NOT AVAILABLE\n",
 					i);
+				irq_dispose_mapping(swtp_data[md_id].irq[i]);
 				break;
 			}
+#ifdef CONFIG_OPLUS_WIFI_SWTP
+			irq_registered = true;
+#endif
 		} else {
+			of_node_put(node);
 			CCCI_LEGACY_ERR_LOG(md_id, SYS,
 				"%s:can't find swtp%d compatible node\n",
 				__func__, i);
@@ -265,6 +300,13 @@ static void swtp_init_delayed_work(struct work_struct *work)
 	}
 	register_ccci_sys_call_back(md_id, MD_SW_MD1_TX_POWER_REQ,
 		swtp_md_tx_power_req_hdlr);
+
+#ifdef CONFIG_OPLUS_WIFI_SWTP
+	if (irq_registered &&
+	    !proc_create_data("swtp_status_value", 0444, NULL,
+			      &swtp_status_fops, swtp))
+		pr_warn("swtp: failed to create Oplus status node\n");
+#endif
 
 SWTP_INIT_END:
 	CCCI_BOOTUP_LOG(md_id, SYS, "%s end: ret = %d\n", __func__, ret);

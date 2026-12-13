@@ -597,4 +597,14 @@ void setup_zone_pageset(struct zone *zone);
 					zone_idx(z))
 ssize_t print_max_page_owner(void);
 
+#if defined(CONFIG_NANDSWAP) || defined(CONFIG_PROCESS_RECLAIM_ENHANCE)
+unsigned long reclaim_isolated_pages(struct list_head *page_list, bool scan);
+#endif
+#ifdef CONFIG_PROACTIVE_COMPACT
+unsigned int zone_external_fragmentation(struct zone *zone, unsigned int order);
+#endif
+#ifdef CONFIG_OPLUS_FEATURE_ZRAM_OPT
+unsigned int oplus_reclaim_swappiness(void);
+#endif
+
 #endif	/* __MM_INTERNAL_H */

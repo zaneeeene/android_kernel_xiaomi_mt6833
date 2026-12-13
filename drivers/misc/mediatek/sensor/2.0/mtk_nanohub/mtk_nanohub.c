@@ -2546,6 +2546,7 @@ static int mtk_nanohub_report_to_manager(struct data_unit_t *data)
 	if (data->flush_action == DATA_ACTION) {
 		if (data->sensor_type == ID_PROXIMITY ||
 			data->sensor_type == ID_TILT_DETECTOR ||
+			(IS_ENABLED(CONFIG_OPLUS_PICKUP_COMPAT) && data->sensor_type == ID_PICK_UP_GESTURE) ||
 			sensor_state[id_to_type(data->sensor_type)].rate ==
 				SENSOR_RATE_ONESHOT) {
 			__pm_wakeup_event(&device->data_notify_wakeup_src,

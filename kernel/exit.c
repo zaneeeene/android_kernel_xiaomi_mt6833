@@ -35,6 +35,9 @@
 #include <linux/proc_fs.h>
 #include <linux/kthread.h>
 #include <linux/mempolicy.h>
+#ifdef CONFIG_NANDSWAP
+#include <linux/nandswap.h>
+#endif
 #include <linux/taskstats_kern.h>
 #include <linux/delayacct.h>
 #include <linux/cgroup.h>
@@ -875,6 +878,9 @@ void __noreturn do_exit(long code)
 	}
 
 	exit_signals(tsk);  /* sets PF_EXITING */
+#ifdef CONFIG_NANDSWAP
+	nandswap_task_exit(tsk);
+#endif
 
 	/* sync mm's RSS info before statistics gathering */
 	if (tsk->mm)

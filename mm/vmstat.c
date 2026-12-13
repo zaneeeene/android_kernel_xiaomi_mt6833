@@ -1010,6 +1010,22 @@ int fragmentation_index(struct zone *zone, unsigned int order)
 	fill_contig_page_info(zone, order, &info);
 	return __fragmentation_index(order, &info);
 }
+
+#ifdef CONFIG_PROACTIVE_COMPACT
+unsigned int zone_external_fragmentation(struct zone *zone, unsigned int order)
+{
+	struct contig_page_info info;
+	unsigned long suitable_pages;
+
+	fill_contig_page_info(zone, order, &info);
+	if (!info.free_pages)
+		return 0;
+
+	suitable_pages = info.free_blocks_suitable << order;
+	return div64_ul((info.free_pages - suitable_pages) * 100ULL,
+			info.free_pages);
+}
+#endif
 #endif
 
 #if defined(CONFIG_PROC_FS) || defined(CONFIG_SYSFS) || defined(CONFIG_NUMA)

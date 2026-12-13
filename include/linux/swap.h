@@ -443,15 +443,42 @@ static inline bool swap_use_vma_readahead(void)
 	return READ_ONCE(swap_vma_readahead) && !atomic_read(&nr_rotate_swap);
 }
 
-/* Swap 50% full? Release swapcache more aggressively.. */
+#ifdef CONFIG_NANDSWAP
+extern struct swap_info_struct *nandswap_si;
+
+static inline long nandswap_free_pages(const struct swap_info_struct *si)
+{
+	long pages;
+
+	if (!si || !(READ_ONCE(si->flags) & SWP_WRITEOK))
+		return 0;
+	pages = (long)READ_ONCE(si->pages) - READ_ONCE(si->inuse_pages);
+	return max(0L, pages);
+}
+#endif
+
+/* Swap 50% full? Release swapcache more aggressively. */
 static inline bool vm_swap_full(void)
 {
+#ifdef CONFIG_NANDSWAP
+	struct swap_info_struct *si = READ_ONCE(nandswap_si);
+
+	if (si && (READ_ONCE(si->flags) & SWP_WRITEOK))
+		return (atomic_long_read(&nr_swap_pages) - nandswap_free_pages(si)) * 2 <
+			READ_ONCE(total_swap_pages) - READ_ONCE(si->pages);
+#endif
 	return atomic_long_read(&nr_swap_pages) * 2 < total_swap_pages;
 }
 
 static inline long get_nr_swap_pages(void)
 {
+#ifdef CONFIG_NANDSWAP
+	struct swap_info_struct *si = READ_ONCE(nandswap_si);
+
+	return max(0L, atomic_long_read(&nr_swap_pages) - nandswap_free_pages(si));
+#else
 	return atomic_long_read(&nr_swap_pages);
+#endif
 }
 
 extern void si_swapinfo(struct sysinfo *);
