@@ -153,3 +153,34 @@ CI includes the module, its manifest and checksums in each kernel artifact.
 The fixture is the exact tested ROM matrix, pinned by SHA-256. The builder
 verifies that every alias retains its original 4.14 rules and that removing
 the added aliases yields the complete original XML structure.
+
+## Droidspaces support
+
+The kernel configuration enables the full non-GKI Droidspaces option set:
+IPC, PID, UTS, network and user namespaces, seccomp filtering, cgroup
+controllers and resource limits, devtmpfs, OverlayFS, tmpfs ACLs/xattrs,
+firmware loading, veth/bridge, IPv4 and IPv6 NAT, macvlan and the optional
+UFW/Fail2Ban netfilter targets and matches. Options that do not exist in this
+4.14 tree use their 4.14 equivalents (`NF_CT_NETLINK` instead of
+`NF_CONNTRACK_NETLINK`, and `IP_NF_TARGET_MASQUERADE` /
+`IP6_NF_TARGET_MASQUERADE` instead of `NETFILTER_XT_TARGET_MASQUERADE`).
+
+Kernel-side fixes on top of Aqua 3.4:
+
+- The non-GKI cgroup file-prefix patch for Droidspaces/LXC compatibility.
+- `waitid(P_PIDFD)` support, so systemd 258+ and glibc 2.39 pidfd probing
+  work.
+- `utimensat(AT_EMPTY_PATH)` and the `faccessat2` syscall (439), needed by
+  systemd 260+.
+- rtnetlink nexthop message types/multicast group and the SELinux nlmsg
+  table row, needed by systemd-networkd.
+- Raw IPv4/IPv6 socket checks restored to `ns_capable()`, so unprivileged
+  containers have working networking and iptables.
+- `clone3()` returns `-ENOSYS` to force the legacy `clone()` fallback for
+  systemd services, sandboxes and unprivileged containers.
+- `CONFIG_SYSVIPC=y` and `CONFIG_POSIX_MQUEUE=y` with `CONFIG_IPC_NS=y`.
+
+After flashing, open the Droidspaces app, run **Settings > Requirements >
+Check Requirements**, and verify that the required and recommended probes
+pass. Booting, container networking and vendor-module compatibility still
+need to be tested on the device.
