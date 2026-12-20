@@ -359,7 +359,27 @@ SYSCALL_DEFINE4(fallocate, int, fd, int, mode, loff_t, offset, loff_t, len)
  * We do this by temporarily clearing all FS-related capabilities and
  * switching the fsuid/fsgid around to the real ones.
  */
-long do_faccessat(int dfd, const char __user *filename, int mode, int flags)
+static long do_faccessat_flags(int dfd, const char __user *filename, int mode,
+			       int flags);
+
+long do_faccessat(int dfd, const char __user *filename, int mode)
+{
+	return do_faccessat_flags(dfd, filename, mode, 0);
+}
+
+SYSCALL_DEFINE3(faccessat, int, dfd, const char __user *, filename, int, mode)
+{
+	return do_faccessat(dfd, filename, mode);
+}
+
+SYSCALL_DEFINE4(faccessat2, int, dfd, const char __user *, filename, int, mode,
+		int, flags)
+{
+	return do_faccessat_flags(dfd, filename, mode, flags);
+}
+
+static long do_faccessat_flags(int dfd, const char __user *filename, int mode,
+			       int flags)
 {
 	const struct cred *old_cred = NULL;
 	struct cred *override_cred = NULL;
@@ -473,20 +493,9 @@ out:
 	return res;
 }
 
-SYSCALL_DEFINE3(faccessat, int, dfd, const char __user *, filename, int, mode)
-{
-	return do_faccessat(dfd, filename, mode, 0);
-}
-
-SYSCALL_DEFINE4(faccessat2, int, dfd, const char __user *, filename, int, mode,
-		int, flags)
-{
-	return do_faccessat(dfd, filename, mode, flags);
-}
-
 SYSCALL_DEFINE2(access, const char __user *, filename, int, mode)
 {
-	return do_faccessat(AT_FDCWD, filename, mode, 0);
+	return do_faccessat(AT_FDCWD, filename, mode);
 }
 
 SYSCALL_DEFINE1(chdir, const char __user *, filename)
