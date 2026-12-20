@@ -2527,6 +2527,14 @@ SYSCALL_DEFINE2(clone3, struct clone_args __user *, uargs, size_t, size)
 	struct kernel_clone_args kargs;
 	pid_t set_tid[MAX_PID_NS_LEVEL];
 
+	/*
+	 * Force the legacy clone() fallback. This 4.14 backport does not
+	 * implement copy_struct_from_user() and callers that expect modern
+	 * clone3 semantics (systemd services, sandboxes and unprivileged
+	 * containers) need ENOSYS to fall back cleanly.
+	 */
+	return -ENOSYS;
+
 	kargs.set_tid = set_tid;
 
 	err = copy_clone_args_from_user(&kargs, uargs, size);
