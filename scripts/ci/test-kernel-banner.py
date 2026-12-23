@@ -8,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 
+RELEASE = '5.10.275-FrostKernel'
+
 HYPEROS = re.compile(
     r'\w+\s+\w+\s+([^\s]+)\s+\(([^\s@]+(?:@[^\s.]+)?)[^)]*\)'
     r'\s+\((?:[^(]*\([^)]*\))?[^)]*\)\s+([^\s]+)\s+(?:PREEMPT\s+)?(.+)'
@@ -26,14 +28,14 @@ def check_banner(banner):
     for regex in (HYPEROS, INDONESIA):
         match = regex.fullmatch(banner)
         assert match is not None, (regex.pattern, banner)
-        assert match.group(1) == '5.10.275', match.groups()
+        assert match.group(1) == RELEASE, match.groups()
     version = banner[banner.rindex(') #') + 2:]
     assert UNAME.fullmatch(version), version
 
 
 def main():
     source = Path(sys.argv[1]).resolve()
-    broken = f'Linux version 5.10.275 (Zane@github-actions) ({CC}, {LD}) {VERSION}'
+    broken = f'Linux version {RELEASE} (Zane@github-actions) ({CC}, {LD}) {VERSION}'
     assert not HYPEROS.fullmatch(broken), 'Original nested annotations must reproduce failure'
     with tempfile.TemporaryDirectory(prefix='aqua-banner-') as directory:
         root = Path(directory)
@@ -55,7 +57,7 @@ def main():
                 values = dict(re.findall(r'^#define (\w+) "(.*)"$', header, re.M))
                 compiler = values['LINUX_COMPILER']
                 assert compiler == (CC + ', ' + LD).translate(str.maketrans('()', '[]'))
-                check_banner('Linux version 5.10.275 (Zane@github-actions) '
+                check_banner(f'Linux version {RELEASE} (Zane@github-actions) '
                              f'({compiler}) {values["UTS_VERSION"]}')
     if len(sys.argv) > 2:
         image = gzip.decompress(Path(sys.argv[2]).read_bytes())

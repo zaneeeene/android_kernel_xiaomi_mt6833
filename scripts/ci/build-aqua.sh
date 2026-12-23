@@ -129,7 +129,7 @@ fi
     printf 'Project: FrostKernel (based on Addster09/android_kernel_xiaomi_mt6833 AquaV3.4)\n'
     printf 'Base commit: d81fee89be1c86979a2421933a0741f55918cc44\n'
     printf 'Build commit: %s\nVariant: %s\n' "$(git rev-parse HEAD)" "$variant"
-    printf 'Reported kernel version: 5.10.275\nReal source version: 4.14.357\n'
+    printf 'Reported kernel version: 5.10.275-FrostKernel\nReal source version: 4.14.357\n'
     printf 'Selected kernel fixes: MGLRU removal and 64-bit hostless PCM\n'
     printf 'WifiFix1: legacy CONNAC PLE counters, packed TLVs, error propagation\n'
     printf 'WLAN regression: six hardware-stub configurations passed\n'

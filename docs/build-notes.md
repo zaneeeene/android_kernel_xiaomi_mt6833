@@ -1,4 +1,4 @@
-# FrostKernel build notes (AquaV3.4 base, reported 5.10.275)
+# FrostKernel build notes (AquaV3.4 base, reported 5.10.275-FrostKernel)
 
 This branch is based on Addster09/android_kernel_xiaomi_mt6833 tag
 `AquaV3.4`, commit `d81fee89be1c86979a2421933a0741f55918cc44`.
@@ -13,7 +13,7 @@ Two kernel fixes from the released AquaV3.5 history are applied on top:
 The Aqua 3.4 ReSukiSU/SUSFS revisions remain pinned. The Aqua 3.5 BakaSU,
 SUSFS update and toolchain changes are not part of this sync.
 
-The reported version comes from this assignment in `Makefile`:
+The release is reported as `5.10.275-FrostKernel`: `KERNELVERSION` comes from this assignment in `Makefile`, and `CONFIG_LOCALVERSION="-FrostKernel"` appends the suffix:
 
 ```make
 KERNELVERSION = 5$(if 10,.10$(if 275,.275))

@@ -1,0 +1,59 @@
+# FrostKernel Changelog
+
+## V3.4 (FrostKernel)
+
+Base: Aqua Kernel V3.4 (`d81fee89be1c86979a2421933a0741f55918cc44`), Linux
+4.14.357 reporting `5.10.275-FrostKernel`.
+
+### Stability fixes
+
+- Fixed the missing `cgroup_bpf_get()` reference in `cgroup_sk_clone()`,
+  eliminating the `cgroup_bpf_release_fn` percpu-ref underflow and its
+  use-after-free risk.
+- Hardened socket cgroup reference handling when `CONFIG_CGROUP_NET_PRIO=y`:
+  keep the cgroup pointer until net_prio/net_cls is actually activated, and
+  preserve `no_refcnt` when the pointer is discarded.
+- Added bounded timeouts and wakeup handling to the Microtrust TEE driver
+  (`teei_forward_call()`, `fdrv_notify()`, `teei_change_log_status()`) so a
+  stalled secure-world call can no longer block `system_server` during
+  fingerprint authentication. The TEE switch worker stays alive after
+  transient errors and its loop is bounded.
+- Fixed WALT suspend clock handling, replaced scheduler accounting panics with
+  clamped warnings, and guarded `walt_ktime_clock()` with
+  `timekeeping_suspended`.
+- Bounded MediaTek Wi-Fi whole-chip reset state and completion waits so stuck
+  firmware cannot hang Wi-Fi enable/disable.
+- Reduced Goodix fingerprint driver log spam.
+- Ported standalone stability fixes from
+  [KevinLmK0702/kernel_xiaomi_mt6833_mix](https://github.com/KevinLmK0702/kernel_xiaomi_mt6833_mix):
+  cpufreq governor read-only sysfs protection, WALT suspend-clock guard, and
+  increased accdet plugout debounce.
+
+### Features
+
+- Droidspaces/LXC container support: namespaces, seccomp filtering, cgroups
+  and resource limits, devtmpfs, OverlayFS, tmpfs ACLs/xattrs, veth/bridge,
+  IPv4/IPv6 NAT, macvlan, and UFW/Fail2Ban netfilter targets, plus
+  `waitid(P_PIDFD)`, `utimensat(AT_EMPTY_PATH)`, `faccessat2`, and `clone3`
+  fallback support.
+- Mali Valhall **r38p1-01eac0** DDK with GED KPI/DVFS fixes and GPU OPP
+  workqueue change, enabling Vulkan 1.3 when paired with the matching
+  `mali_r38p1` userspace extension module.
+- Companion VintfCompat2 module adds the `5.10.275` alias to the HyperOS
+  level-5 compatibility matrix, allowing the Droidspaces `CONFIG_SYSVIPC=y`
+  and `CONFIG_IP6_NF_NAT=y` settings and removing the reboot warning.
+- Kernel release now includes the `-FrostKernel` local-version suffix
+  (`5.10.275-FrostKernel`).
+- Flashable packages follow the Aqua-style release naming:
+  `FrostKernel-V3.4-Vanilla.zip` and `FrostKernel-V3.4-ReSukiSU.zip`.
+
+### Root variants
+
+- **Vanilla** — no root integration.
+- **ReSukiSU** — ReSukiSU + SUSFS with the ExecFix1 descriptor fix.
+
+### Previous base fixes included from AquaV3.5 history
+
+- Removed the MGLRU backport, which the maintainer reports causes instability
+  on this device.
+- Fixed hostless PCM streams used by 64-bit voice-call audio HALs.

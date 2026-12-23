@@ -79,7 +79,7 @@ def main():
 [ "$BOOTMODE" = true ] || abort "Install using the root manager in Android."
 [ "$(getprop ro.product.device)" = evergreen ] || abort "Only evergreen is supported."
 [ "$(getprop ro.build.fingerprint)" = '{FINGERPRINT}' ] || abort "This module is only for HyperOS V816.0.1.0.TGBMIXM."
-[ "$(uname -r)" = 5.10.275 ] || abort "This module requires the FrostKernel 5.10.275 release spoof."
+case "$(uname -r)" in 5.10.275*) ;; *) abort "This module requires the FrostKernel 5.10.275 release spoof." ;; esac
 stock=/system/etc/vintf/compatibility_matrix.5.xml
 actual=$(sha256sum "$stock") || abort "Cannot read the framework matrix."
 actual=${{actual%% *}}

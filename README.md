@@ -2,7 +2,7 @@
 
 **FrostKernel** is a Linux 4.14.357 kernel for Xiaomi MT6833 devices, based on
 [Addster09's Aqua Kernel V3.4](https://github.com/Addster09/android_kernel_xiaomi_mt6833)
-and reporting release `5.10.275` for compatibility with the ROM's kernel checks.
+and reporting release `5.10.275-FrostKernel` for compatibility with the ROM's kernel checks.
 
 It is built for the **POCO M4 Pro 5G / Redmi Note 11 5G (`evergreen` / `everpal`)**
 on HyperOS V816.0.1.0.TGBMIXM and includes container support, stability fixes,
@@ -12,22 +12,8 @@ and a Mali Valhall r38p1 GPU driver with Vulkan 1.3 support.
 
 ### Stability fixes
 
-- Fixed the missing `cgroup_bpf_get()` reference in `cgroup_sk_clone()`,
-  eliminating the `cgroup_bpf_release_fn` percpu-ref underflow and its
-  use-after-free risk.
-- Hardened socket cgroup reference handling when `CONFIG_CGROUP_NET_PRIO=y`.
-- Added bounded timeouts and wakeup handling to the Microtrust TEE driver so a
-  stalled secure-world call can no longer block `system_server` during
-  fingerprint authentication.
-- Fixed WALT suspend clock handling and replaced scheduler accounting panics
-  with clamped warnings.
-- Bounded Wi-Fi whole-chip reset waits so stuck firmware cannot hang Wi-Fi
-  enable/disable.
-- Reduced Goodix fingerprint driver log spam.
-- Ported additional standalone stability fixes from
-  [KevinLmK0702/kernel_xiaomi_mt6833_mix](https://github.com/KevinLmK0702/kernel_xiaomi_mt6833_mix):
-  cpufreq governor read-only sysfs protection, WALT suspend-clock guard, and
-  increased accdet plugout debounce.
+See [CHANGELOG.md](CHANGELOG.md) for the versioned list of stability fixes and
+release notes.
 
 ### Droidspaces container support
 
@@ -58,7 +44,7 @@ initialization failures and `Kernel version mismatch` in `dmesg`.
 
 ### Version spoof and VINTF
 
-The kernel reports `5.10.275` while remaining Linux 4.14.357. The companion
+The kernel reports `5.10.275-FrostKernel` while remaining Linux 4.14.357. The companion
 `FrostKernel-HyperOS-V816-Kver5.10.275-VintfCompat2.zip` module (KernelSU/Magisk,
 not a kernel ZIP) adds the 5.10.275 alias to the ROM's level-5 compatibility
 matrix so the reboot warning is gone. It keeps the module ID
@@ -88,7 +74,7 @@ background on each fix.
    `mali_r38p1_vk13-v6-vulkan.zip` module from the same root manager.
 5. Reboot.
 
-Verify the reported kernel with `uname -r` (`5.10.275`). With the Vulkan variant,
+Verify the reported kernel with `uname -r` (`5.10.275-FrostKernel`). With the Vulkan variant,
 `dumpsys SurfaceFlinger | grep -E 'RE (Vulkan|GLES)'` shows the active renderer.
 
 ## Credits
