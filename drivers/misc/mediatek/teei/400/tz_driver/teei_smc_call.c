@@ -13,11 +13,14 @@
  */
 
 #include <linux/kernel.h>
+#include <linux/jiffies.h>
+#include <linux/mutex.h>
 #include <linux/completion.h>
 #include <linux/vmalloc.h>
 #include <imsg_log.h>
 #include <linux/cpu.h>
 #include <linux/slab.h>
+#include <linux/pm_wakeup.h>
 #include "teei_smc_call.h"
 #include "utdriver_macro.h"
 #include "notify_queue.h"
@@ -28,10 +31,28 @@
 
 #define IMSG_TAG "[tz_driver]"
 
+static DEFINE_MUTEX(teei_call_ws_lock);
+static struct wakeup_source *teei_call_ws;
+
+static struct wakeup_source *teei_call_ws_get(void)
+{
+	struct wakeup_source *ws;
+
+	mutex_lock(&teei_call_ws_lock);
+	if (!teei_call_ws)
+		teei_call_ws = wakeup_source_register(NULL, "teei_call");
+	ws = teei_call_ws;
+	mutex_unlock(&teei_call_ws_lock);
+
+	return ws;
+}
+
 int teei_forward_call(unsigned long long cmd, unsigned long long cmd_addr,
 				unsigned long long size)
 {
 	struct completion *wait_completion = NULL;
+	struct wakeup_source *ws = NULL;
+	unsigned long timeout = 0;
 	int retVal = 0;
 
 	KATRACE_BEGIN("teei_forward_call");
@@ -67,16 +88,33 @@ int teei_forward_call(unsigned long long cmd, unsigned long long cmd_addr,
 		return retVal;
 	}
 
+	ws = teei_call_ws_get();
+	if (ws)
+		__pm_stay_awake(ws);
+
 	teei_notify_switch_fn();
 
-	wait_for_completion(wait_completion);
+	timeout = wait_for_completion_timeout(wait_completion,
+			msecs_to_jiffies(TEEI_CALL_TIMEOUT_MS));
 
-	kfree(wait_completion);
+	if (ws)
+		__pm_relax(ws);
+
+	if (!timeout) {
+		IMSG_ERROR("TEEI: forward call timed out (cmd=0x%llx)\n", cmd);
+		/*
+		 * The NQ entry still holds wait_completion, so a late TEE
+		 * response must not complete freed memory. Keep it allocated.
+		 */
+		retVal = -ETIMEDOUT;
+	} else {
+		kfree(wait_completion);
+	}
 
 	teei_cpus_read_unlock();
 
 	KATRACE_END("teei_forward_call");
 
-	return 0;
+	return retVal;
 }
 EXPORT_SYMBOL(teei_forward_call);

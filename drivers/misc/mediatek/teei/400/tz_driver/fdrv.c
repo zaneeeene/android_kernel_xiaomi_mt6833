@@ -14,6 +14,7 @@
 
 #include <linux/kernel.h>
 #include <linux/slab.h>
+#include <linux/jiffies.h>
 #include <linux/semaphore.h>
 #include <linux/delay.h>
 #include <linux/cpu.h>
@@ -98,9 +99,14 @@ EXPORT_SYMBOL(register_fdrv);
 int fdrv_notify(struct teei_fdrv *fdrv)
 {
 	struct completion *wait_completion = NULL;
+	unsigned long timeout = 0;
 	int retVal = 0;
 
 	wait_completion = kmalloc(sizeof(struct completion), GFP_KERNEL);
+	if (wait_completion == NULL) {
+		IMSG_ERROR("TEEI: Failed to alloc completion[%s]\n", __func__);
+		return -ENOMEM;
+	}
 
 	init_completion(wait_completion);
 
@@ -127,13 +133,21 @@ int fdrv_notify(struct teei_fdrv *fdrv)
 
 	teei_notify_switch_fn();
 
-	wait_for_completion(wait_completion);
+	timeout = wait_for_completion_timeout(wait_completion,
+			msecs_to_jiffies(TEEI_CALL_TIMEOUT_MS));
+
+	if (!timeout) {
+		IMSG_ERROR("TEEI: fdrv call timed out (type=0x%x)\n",
+				fdrv->call_type);
+		/* The NQ entry still references wait_completion. */
+		retVal = -ETIMEDOUT;
+	} else {
+		kfree(wait_completion);
+	}
 
 	teei_cpus_read_unlock();
 
-	kfree(wait_completion);
-
-	return 0;
+	return retVal;
 }
 EXPORT_SYMBOL(fdrv_notify);
 

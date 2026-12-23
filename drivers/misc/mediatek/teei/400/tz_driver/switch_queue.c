@@ -206,21 +206,22 @@ int teei_switch_fn(void *work)
 		retVal = teei_bind_current_cpu();
 		if (retVal != 0) {
 			IMSG_ERROR("TEEI: Failed to bind current CPU!\n");
-			return retVal;
+			continue;
 		}
 #endif
 
 		retVal = handle_all_switch_task();
 		if (retVal != 0) {
 			IMSG_ERROR("TEEI: Failed to handle the task link!\n");
-			return retVal;
+			/* Keep the TEE worker alive so later calls do not hang. */
+			continue;
 		}
 
 #ifdef CONFIG_MICROTRUST_DYNAMIC_CORE
 		retVal = teei_bind_all_cpu();
 		if (retVal != 0) {
 			IMSG_ERROR("TEEI: Failed to bind all CPUs!\n");
-			return retVal;
+			continue;
 		}
 #endif
 	}

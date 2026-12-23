@@ -22,6 +22,7 @@
 #define TEEI_MAX_REQ_PARAMS  12
 #define TEEI_MAX_RES_PARAMS  8
 #define TEEI_1K_SIZE 1024
+#define TEEI_CALL_TIMEOUT_MS 5000
 
 /**
  * @brief Command status

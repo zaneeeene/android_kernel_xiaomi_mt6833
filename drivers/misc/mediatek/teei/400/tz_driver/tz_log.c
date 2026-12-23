@@ -19,6 +19,7 @@
 #include <linux/platform_device.h>
 #include <linux/notifier.h>
 #include <linux/slab.h>
+#include <linux/jiffies.h>
 #include <linux/mm.h>
 #include <linux/log2.h>
 #include <linux/delay.h>
@@ -33,6 +34,7 @@
 #include "notify_queue.h"
 #include "switch_queue.h"
 #include "utdriver_macro.h"
+#include "teei_common.h"
 #include "log_perf.h"
 
 #define TEE_LOG_TYPE	0x10
@@ -365,6 +367,7 @@ static int tz_log_debugfs_init(void)
 int teei_change_log_status(unsigned long new_status)
 {
 	struct completion *wait_completion = NULL;
+	unsigned long timeout = 0;
 	int retVal = 0;
 
 	teei_cpus_read_lock();
@@ -398,9 +401,18 @@ int teei_change_log_status(unsigned long new_status)
 
 	teei_notify_switch_fn();
 
-	wait_for_completion(wait_completion);
-	kfree(wait_completion);
+	timeout = wait_for_completion_timeout(wait_completion,
+			msecs_to_jiffies(TEEI_CALL_TIMEOUT_MS));
+
 	teei_cpus_read_unlock();
+
+	if (!timeout) {
+		IMSG_ERROR("TEEI: log config call timed out\n");
+		/* The NQ entry still references wait_completion. */
+		return -ETIMEDOUT;
+	}
+
+	kfree(wait_completion);
 
 	return 0;
 }

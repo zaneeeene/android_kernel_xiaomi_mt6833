@@ -158,7 +158,8 @@ static ssize_t tz_vfs_read(struct file *filp, char __user *buf,
 	ret = wait_for_completion_interruptible(&VFS_rd_comp);
 
 	if (ret == -ERESTARTSYS) {
-		IMSG_ERROR("[%s][%d] wait_for_completion was interrupt\n",
+		/* Normal when the freezer signals teei_daemon during suspend. */
+		IMSG_DEBUG("[%s][%d] wait_for_completion was interrupt\n",
 				__func__, __LINE__);
 		return ret;
 	}
