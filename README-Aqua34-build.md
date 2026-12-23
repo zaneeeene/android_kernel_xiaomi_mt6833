@@ -180,8 +180,16 @@ complete original XML structure.
 - WALT reads the suspended clock with `ktime_get_mono_fast_ns()` so suspend
   no longer emits the `timekeeping.c` warning on every resume. The normal
   `/dev/tz_vfs` freezer interruption message is only logged at debug level.
+- WALT cumulative-load underflows are clamped and reported with `WARN_ONCE`
+  instead of `BUG_ON()`/`panic()`, so a scheduler accounting anomaly cannot
+  hard-reset the phone.
+- The TEE switch loop has a bounded timeout and returns an error instead of
+  spinning forever when secure-world interrupts stop progressing.
+- The Wi-Fi whole-chip reset path bounds its state waits and completion waits,
+  so a stuck reset thread or firmware state cannot hang Wi-Fi enable/disable
+  forever.
 - The Goodix fingerprint driver defaults to error-level logging and no longer
-  prints every SPI clock toggle.
+  prints every SPI clock toggle or screen blank/unblank event.
 
 ## Droidspaces support
 
