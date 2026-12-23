@@ -126,7 +126,14 @@ walt_fixup_cumulative_runnable_avg(struct rq *rq,
 
 u64 walt_ktime_clock(void)
 {
-	if (unlikely(walt_ktime_suspended))
+	/*
+	 * While suspended, or while timekeeping already is (MTK's s2idle path
+	 * nests syscore_suspend inside a suspend), return the value frozen by
+	 * walt_suspend(); ktime_get() warns in that state.  Otherwise use the
+	 * monotonic clock so a timekeeper update cannot make WALT timestamps
+	 * step backwards and turn into a huge busy-time spike.
+	 */
+	if (unlikely(walt_ktime_suspended || timekeeping_suspended))
 		return ktime_to_ns(ktime_last);
 	return ktime_get_ns();
 }
