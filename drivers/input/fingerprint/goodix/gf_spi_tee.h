@@ -24,8 +24,8 @@
 #define INFO_LOG (1)
 #define DEBUG_LOG (2)
 
-/* debug log setting */
-u8 g_debug_level = DEBUG_LOG;
+/* debug log setting: keep the hot path quiet; raise via the debug sysfs node */
+u8 g_debug_level = ERR_LOG;
 
 #define gf_debug(level, fmt, args...) do { \
 			if (g_debug_level >= level) {\

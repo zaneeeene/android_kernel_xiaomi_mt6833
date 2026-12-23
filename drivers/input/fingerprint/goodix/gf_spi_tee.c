@@ -341,7 +341,7 @@ static void gf_spi_clk_enable(struct gf_device *gf_dev, u8 bonoff)
 	static int count = 0;
 	gf_dev->spi = goodix_dev.spi;
 
-	pr_err("%s enter. line:%d. \n", __func__,__LINE__);
+	gf_debug(DEBUG_LOG, "%s enter. line:%d. \n", __func__, __LINE__);
 #ifdef CONFIG_MTK_CLKMGR
         if (bonoff && (count == 0)) {
                 gf_debug(DEBUG_LOG, "%s, start to enable spi clk && count = %d.\n", __func__, count);
@@ -356,13 +356,16 @@ static void gf_spi_clk_enable(struct gf_device *gf_dev, u8 bonoff)
 
 
 	if (bonoff && (count == 0)) {
-		pr_err("%s line:%d enable spi clk\n", __func__,__LINE__);
+		gf_debug(DEBUG_LOG, "%s line:%d enable spi clk\n", __func__, __LINE__);
 		mt_spi_enable_master_clk(gf_dev->spi);
 		count = 1;
 	} else if ((count > 0) && (bonoff == 0)) {
-		pr_err("%s line:%d disable spi clk\n", __func__,__LINE__);
+		gf_debug(DEBUG_LOG, "%s line:%d disable spi clk\n", __func__, __LINE__);
 		mt_spi_disable_master_clk(gf_dev->spi);
 		count = 0;
+	} else {
+		gf_debug(DEBUG_LOG, "%s: clk already %s\n", __func__,
+				bonoff ? "enabled" : "disabled");
 	}
 #endif
 }
@@ -833,7 +836,7 @@ static long gf_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 		break;
 
 	case GF_IOC_RESET:
-		printk("%s: chip reset command\n", __func__);
+		gf_debug(DEBUG_LOG, "%s: chip reset command\n", __func__);
 		gf_hw_reset(gf_dev, 60);
 		break;
 
@@ -848,12 +851,14 @@ static long gf_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 		break;
 
 	case GF_IOC_ENABLE_SPI_CLK:
-		printk("%s: GF_IOC_ENABLE_SPI_CLK ======\n", __func__);
+		gf_debug(DEBUG_LOG, "%s: GF_IOC_ENABLE_SPI_CLK ======\n",
+				__func__);
 		gf_spi_clk_enable(gf_dev, 1);
 		break;
 
 	case GF_IOC_DISABLE_SPI_CLK:
-		printk("%s: GF_IOC_DISABLE_SPI_CLK ======\n", __func__);
+		gf_debug(DEBUG_LOG, "%s: GF_IOC_DISABLE_SPI_CLK ======\n",
+				__func__);
 		gf_spi_clk_enable(gf_dev, 0);
 		break;
 
