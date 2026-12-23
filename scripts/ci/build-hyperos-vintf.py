@@ -47,7 +47,7 @@ def main():
                   re.sub(r'version="4\.14\.[0-9]+"',
                          'version="5.10.275"', b, count=1))
               for b in blocks]
-    comment = ('    <!-- VintfCompat2: Aqua 4.14.357 reports 5.10.275. The entries below\n'
+    comment = ('    <!-- VintfCompat2: FrostKernel (Aqua 4.14.357 base) reports 5.10.275. The entries below\n'
                '         retain this ROM\'s 4.14 kernel requirements and conditions,\n'
                '         except CONFIG_SYSVIPC and CONFIG_IP6_NF_NAT are allowed as y\n'
                '         because the Droidspaces configuration enables them.\n'
@@ -70,16 +70,16 @@ def main():
     (output / 'system/etc/vintf').mkdir(parents=True, exist_ok=True)
     (output / TARGET).write_text(modified)
     (output / 'module.prop').write_text(
-        'id=aqua_hyperos_vintf_compat\nname=Aqua 5.10 release alias for HyperOS V816\n'
+        'id=aqua_hyperos_vintf_compat\nname=FrostKernel 5.10 release alias for HyperOS V816\n'
         'version=VintfCompat2\nversionCode=2\nauthor=Zane\n'
-        'description=ROM-specific compatibility matrix alias for Aqua 4.14 reporting 5.10.275. '
+        'description=FrostKernel compatibility matrix alias for the Aqua 4.14 base reporting 5.10.275. '
         'Retains the stock 4.14 config and HAL checks, allowing the Droidspaces SYSVIPC and '
         'IPv6 NAT options. Requires system file mounting.\n')
     (output / 'customize.sh').write_text(f'''#!/system/bin/sh
 [ "$BOOTMODE" = true ] || abort "Install using the root manager in Android."
 [ "$(getprop ro.product.device)" = evergreen ] || abort "Only evergreen is supported."
 [ "$(getprop ro.build.fingerprint)" = '{FINGERPRINT}' ] || abort "This module is only for HyperOS V816.0.1.0.TGBMIXM."
-[ "$(uname -r)" = 5.10.275 ] || abort "This module requires the Aqua 5.10.275 release spoof."
+[ "$(uname -r)" = 5.10.275 ] || abort "This module requires the FrostKernel 5.10.275 release spoof."
 stock=/system/etc/vintf/compatibility_matrix.5.xml
 actual=$(sha256sum "$stock") || abort "Cannot read the framework matrix."
 actual=${{actual%% *}}
@@ -105,7 +105,7 @@ fi
 install_module
 exit 0
 ''')
-    package = destination / 'Aqua-HyperOS-V816-Kver5.10.275-VintfCompat2.zip'
+    package = destination / 'FrostKernel-HyperOS-V816-Kver5.10.275-VintfCompat2.zip'
     with zipfile.ZipFile(package, 'w', zipfile.ZIP_DEFLATED) as archive:
         for path in sorted(output.rglob('*')):
             if path.is_file():

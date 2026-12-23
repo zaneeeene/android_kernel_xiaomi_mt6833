@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AquaV3.4's build procedure, with release-date dependency revisions.
+# FrostKernel build procedure (AquaV3.4 base), with release-date dependency revisions.
 set -euo pipefail
 
 if [[ "${GITHUB_ACTIONS:-}" != true || "${RUNNER_OS:-}" != Linux ]]; then
@@ -107,10 +107,7 @@ python3 scripts/ci/test-kernel-banner.py "$source_dir" out/arch/arm64/boot/Image
 fetch_revision https://github.com/Addster09/AnyKernel3.git \
     "$ANYKERNEL_REV" "$deps/AnyKernel3"
 cp out/arch/arm64/boot/Image.gz "$deps/AnyKernel3/Image.gz"
-package="AquaKernel-V3.4-$variant-Kver5.10.275-WifiFix1-BannerFix1.zip"
-if [[ "$variant" == ReSukiSU ]]; then
-    package="AquaKernel-V3.4-$variant-Kver5.10.275-ExecFix1-WifiFix1-BannerFix1.zip"
-fi
+package="FrostKernel-V3.4-$variant.zip"
 (
     cd "$deps/AnyKernel3"
     zip -q -r9 "$source_dir/artifacts/$package" . \
@@ -129,7 +126,7 @@ if [[ "$variant" == ReSukiSU ]]; then
     git -C KernelSU diff > artifacts/resukisu-source-changes.diff
 fi
 {
-    printf 'Source: Addster09/android_kernel_xiaomi_mt6833 tag AquaV3.4\n'
+    printf 'Project: FrostKernel (based on Addster09/android_kernel_xiaomi_mt6833 AquaV3.4)\n'
     printf 'Base commit: d81fee89be1c86979a2421933a0741f55918cc44\n'
     printf 'Build commit: %s\nVariant: %s\n' "$(git rev-parse HEAD)" "$variant"
     printf 'Reported kernel version: 5.10.275\nReal source version: 4.14.357\n'
@@ -153,7 +150,7 @@ fi
     cd artifacts
     sha256sum "$package" Image.gz kernel.config utsrelease.h compile.h linux-version.h \
         build-source-changes.diff build-info.txt stable-commits.txt > SHA256SUMS
-    sha256sum Aqua-HyperOS-V816-Kver5.10.275-VintfCompat2.zip \
+    sha256sum FrostKernel-HyperOS-V816-Kver5.10.275-VintfCompat2.zip \
         VintfCompat2-manifest.json >> SHA256SUMS
     if [[ "$variant" == ReSukiSU ]]; then
         sha256sum resukisu-source-changes.diff >> SHA256SUMS

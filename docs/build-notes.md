@@ -1,4 +1,4 @@
-# Aqua Kernel 3.4 with reported version 5.10.275
+# FrostKernel build notes (AquaV3.4 base, reported 5.10.275)
 
 This branch is based on Addster09/android_kernel_xiaomi_mt6833 tag
 `AquaV3.4`, commit `d81fee89be1c86979a2421933a0741f55918cc44`.
@@ -25,7 +25,7 @@ does not implement 5.10 BPF features. Booting, networking and tethering must
 be tested on the device; passing the loader's version check does not prove
 that the selected BPF programs can run.
 
-Run the **Aqua 3.4 - kernel version 5.10.275** workflow from the Actions tab.
+Run the kernel build workflow from the Actions tab.
 Compilation happens only on GitHub-hosted Ubuntu runners. The workflow
 builds Vanilla and/or ReSukiSU using `everpal_defconfig`, Clang 22 and
 the upstream Aqua 3.4 build flags. Root integration uses the same hook and
@@ -39,7 +39,7 @@ SHA-256 is verified before extraction.
 
 Each successful build checks the reported release in both `utsrelease.h`
 and the actual compiled `Image.gz`. Download the matching artifact and
-extract its inner `AquaKernel-V3.4-*-Kver5.10.275.zip` flashable package.
+extract its inner `FrostKernel-V3.4-*.zip` flashable package.
 Artifacts also include Image.gz, configuration, version headers, dependency
 revisions, checksums and the runtime root-integration source diff.
 
@@ -133,7 +133,7 @@ the reboot popup remained. VintfCompat2 keeps every original requirement and
 condition, except those two values are changed to `y` in the 5.10.275 alias
 entries to match this kernel.
 
-The companion `Aqua-HyperOS-V816-Kver5.10.275-VintfCompat2.zip` is a root-manager
+The companion `FrostKernel-HyperOS-V816-Kver5.10.275-VintfCompat2.zip` is a root-manager
 module, **not a recovery-flashable kernel ZIP**. It overlays this ROM's
 framework compatibility matrix 5, adding 5.10.275 as an alias of the existing
 4.14 entries. All original entries, HAL checks and other compatibility checks
