@@ -7,15 +7,19 @@ if [[ "${GITHUB_ACTIONS:-}" != true || "${RUNNER_OS:-}" != Linux ]]; then
     exit 1
 fi
 
-variant="${1:?Expected Vanilla or ReSukiSU}"
-case "$variant" in Vanilla|ReSukiSU) ;; *) exit 2 ;; esac
+variant="${1:?Expected Vanilla or BakaSU}"
+case "$variant" in
+    Vanilla) ;;
+    BakaSU|ReSukiSU) variant=BakaSU ;;
+    *) exit 2 ;;
+esac
 source_dir="$PWD"
 deps="${RUNNER_TEMP:?}/aqua34-deps"
 toolchain="$deps/clang"
 mkdir -p "$deps" "$toolchain" artifacts out
 
-KSU_REV=23a40c0f1dc047ee73a1dfd70a3f14df70021cac
-HOOKS_REV=4fc7cc0ad09a9f30fae9bc65e6d8c3066318ed08
+KSU_REV=4ccbfff022d30158990098e915066f10dc273534
+HOOKS_REV=9cf4a5cf8598f4ed0cb4ecf3513702eaf0d32a4b
 PATCHES_REV=45055043089592f753743b24e50418137e2a1bc9
 ANYKERNEL_REV=880c56adb54d6c46062a2fe4242a81a8f0da4d05
 CLANG_SHA256=acbdbbcd0a194506ec076e58dbb161ad587b06e9a59a7ac46aca94a7e04b0e16
@@ -41,21 +45,19 @@ export CCACHE_DIR="$deps/ccache"
 ccache --max-size=2G
 clang --version
 
-if [[ "$variant" == ReSukiSU ]]; then
+if [[ "$variant" == BakaSU ]]; then
     curl --fail --location --retry 4 --retry-all-errors \
-        "https://raw.githubusercontent.com/ReSukiSU/ReSukiSU/$KSU_REV/kernel/setup.sh" \
+        "https://raw.githubusercontent.com/Baka-SU/BakaSU/$KSU_REV/kernel/setup.sh" \
         --output "$deps/setup-ksu.sh"
     bash "$deps/setup-ksu.sh" "$KSU_REV"
     test "$(git -C KernelSU rev-parse HEAD)" = "$KSU_REV"
+    patch --batch --fuzz=0 --dry-run -p1 < scripts/ci/susfs_patch_to_4.14_frost.patch
+    patch --batch --fuzz=0 -p1 < scripts/ci/susfs_patch_to_4.14_frost.patch
     fetch_revision https://github.com/JackA1ltman/NonGKI_Kernel_Build_2nd.git \
         "$HOOKS_REV" "$deps/SU_patch"
     for hook in "$deps/SU_patch"/Patches/*sh; do
         bash "$hook"
     done
-    python3 scripts/ci/prepare-susfs.py \
-        "$deps/SU_patch/Patches/Patch/susfs_patch_to_4.14.patch" "$deps/susfs-aqua34.patch"
-    patch --batch --fuzz=0 --dry-run -p1 < "$deps/susfs-aqua34.patch"
-    patch --batch --fuzz=0 -p1 < "$deps/susfs-aqua34.patch"
     for name in defconfig-Enable-KSU-and-SUSFS.patch; do
         curl --fail --location --retry 4 --retry-all-errors \
             "https://raw.githubusercontent.com/Addster09/EverpalPatches/$PATCHES_REV/KSUPatches/$name" \
@@ -63,9 +65,12 @@ if [[ "$variant" == ReSukiSU ]]; then
         patch --batch -p1 < "$deps/$name"
     done
     python3 scripts/ci/fix-susfs-exec.py fs/exec.c
+    python3 scripts/ci/fix-susfs-read.py fs/read_write.c
     python3 scripts/ci/test-susfs-exec.py fs/exec.c drivers/kernelsu/feature/sucompat.c
-    # This direct hook makes ReSukiSU's fallback LSM callback skip FD creation.
-    grep -q 'ksu_install_su_fd' fs/exec.c
+    grep -q 'ksu_handle_post_execveat_sucompat' fs/exec.c
+    grep -q 'ksu_handle_sys_read(fd, &buf, &count);' fs/read_write.c
+    grep -q 'ksu_handle_sys_read(unsigned int fd, char __user \*\*buf_ptr, size_t \*count_ptr)' fs/read_write.c
+    ! grep -q 'ksu_install_su_fd' fs/exec.c
 fi
 
 # Preserve the real VERSION/PATCHLEVEL/SUBLEVEL used by source compatibility
@@ -85,7 +90,7 @@ make_args=(O=out ARCH=arm64 'CC=ccache clang' LD=ld.lld LLVM=1 LLVM_IAS=1
 python3 scripts/ci/test-wlan-trx.py "$source_dir"
 python3 scripts/ci/test-kernel-banner.py "$source_dir"
 make "${make_args[@]}" everpal_defconfig
-if [[ "$variant" == ReSukiSU ]]; then
+if [[ "$variant" == BakaSU ]]; then
     grep -qx 'CONFIG_KSU=y' out/.config
     grep -qx 'CONFIG_KSU_SUSFS=y' out/.config
 fi
@@ -122,8 +127,8 @@ cp scripts/ci/stable-commits.txt artifacts/stable-commits.txt
 python3 scripts/ci/build-hyperos-vintf.py \
     scripts/ci/fixtures/hyperos-v816-matrix.5.xml artifacts
 git diff > artifacts/build-source-changes.diff
-if [[ "$variant" == ReSukiSU ]]; then
-    git -C KernelSU diff > artifacts/resukisu-source-changes.diff
+if [[ "$variant" == BakaSU ]]; then
+    git -C KernelSU diff > artifacts/bakasu-source-changes.diff
 fi
 {
     printf 'Project: FrostKernel (based on Addster09/android_kernel_xiaomi_mt6833 AquaV3.4)\n'
@@ -137,11 +142,11 @@ fi
     printf 'HyperOS boot warning requires the separate VintfCompat2 module\n'
     printf 'KERNELVERSION = 5$(if 10,.10$(if 275,.275))\n'
     printf 'AnyKernel3: %s\nClang SHA-256: %s\n' "$ANYKERNEL_REV" "$CLANG_SHA256"
-    if [[ "$variant" == ReSukiSU ]]; then
-        printf 'ReSukiSU: %s\nHook patches: %s\nEverpal patches: %s\n' \
+    if [[ "$variant" == BakaSU ]]; then
+        printf 'BakaSU: %s\nHook patches: %s\nEverpal patches: %s\n' \
             "$KSU_REV" "$HOOKS_REV" "$PATCHES_REV"
-        printf 'ExecFix1: install SU session FD only after successful SU exec\n'
-        printf 'Descriptor regression: 16 userspace harness cases passed\n'
+        printf 'SUSFS: v2.4.0 adapted patch (scripts/ci/susfs_patch_to_4.14_frost.patch)\n'
+        printf 'Descriptor hook: success-only BakaSU post-exec hook\n'
     fi
     cat artifacts/utsrelease.h
     clang --version
@@ -152,8 +157,8 @@ fi
         build-source-changes.diff build-info.txt stable-commits.txt > SHA256SUMS
     sha256sum FrostKernel-HyperOS-V816-Kver5.10.275-VintfCompat2.zip \
         VintfCompat2-manifest.json >> SHA256SUMS
-    if [[ "$variant" == ReSukiSU ]]; then
-        sha256sum resukisu-source-changes.diff >> SHA256SUMS
+    if [[ "$variant" == BakaSU ]]; then
+        sha256sum bakasu-source-changes.diff >> SHA256SUMS
     fi
 )
 cat artifacts/build-info.txt

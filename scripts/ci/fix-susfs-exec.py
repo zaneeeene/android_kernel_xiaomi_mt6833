@@ -1,62 +1,52 @@
 #!/usr/bin/env python3
-"""Complete the legacy SUSFS exec hook for the pinned ReSukiSU revision.
+"""Place BakaSU's SUSFS post-exec hook on the success path only.
 
-ReSukiSU's fallback bprm_committed_creds callback otherwise installs a SU
-session FD on ordinary execs when CONFIG_KSU_MANUAL_HOOK is disabled.
+The current SUSFS inline hook script for 4.14 inserts the post-exec call
+before ``out_free:``, but in this 4.14 exec path that label is only reached
+when exec fails.  Move it to the successful exec return path, before
+putname(filename), so the SU session descriptor is installed only after a
+permitted exec succeeds and the filename is still valid.
 """
 from pathlib import Path
 import sys
 
 
 def fix(text):
-    declaration = "extern struct static_key_true ksu_su_compat_enabled;\n"
-    assert text.count(declaration) == 1
-    text = text.replace(declaration, declaration + "extern int ksu_install_su_fd(void);\n")
+    error_block = """#ifdef CONFIG_KSU_SUSFS
+\tif (unlikely(is_su_session))
+\t\t(void)ksu_handle_post_execveat_sucompat(&fd, &filename, &argv, &envp, &flags, &retval);
+#endif // #ifdef CONFIG_KSU_SUSFS
+
+out_free:
+"""
+    assert text.count(error_block) == 1, text.count(error_block)
+    text = text.replace(error_block, "out_free:\n")
 
     start = text.index("static int __do_execve_file(")
     end = text.index("\nstatic int do_execveat_common(", start)
     body = text[start:end]
-    old = "\tint retval;\n"
-    assert body.count(old) == 1
-    body = body.replace(old, old + "#ifdef CONFIG_KSU_SUSFS\n\tbool ksu_su_exec = false;\n#endif\n")
 
-    old = """#ifdef CONFIG_KSU_SUSFS
-	if (likely(susfs_is_current_proc_no_su()))
-		goto orig_flow;
-	if (static_branch_likely(&ksu_su_compat_enabled)) {
-		if (static_branch_unlikely(&susfs_is_sdcard_android_data_not_decrypted))
-		ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
-	else
-		ksu_handle_execveat_sucompat(&fd, &filename, &argv, &envp, &flags);
-	}
-orig_flow:
-#endif"""
-    new = """#ifdef CONFIG_KSU_SUSFS
-	if (filename && !susfs_is_current_proc_no_su() &&
-	    static_branch_likely(&ksu_su_compat_enabled)) {
-		/* Only a permitted su redirect returns zero in the pinned ReSukiSU. */
-		if (static_branch_unlikely(&susfs_is_sdcard_android_data_not_decrypted))
-			ksu_su_exec = !ksu_handle_execveat(&fd, &filename,
-						       &argv, &envp, &flags);
-		else
-			ksu_su_exec = !ksu_handle_execveat_sucompat(&fd, &filename,
-							&argv, &envp, &flags);
-	}
-#endif"""
-    assert body.count(old) == 1
-    body = body.replace(old, new)
-
-    old = "\tif (displaced)\n\t\tput_files_struct(displaced);\n\treturn retval;\n"
-    new = """	if (displaced)
-		put_files_struct(displaced);
-#ifdef CONFIG_KSU_SUSFS
-	/* Exec has succeeded and close-on-exec processing has finished. */
-	if (ksu_su_exec)
-		ksu_install_su_fd();
-#endif
-	return retval;
+    old = """\tfree_bprm(bprm);
+\tkfree(pathbuf);
+\tif (filename)
+\t\tputname(filename);
+\tif (displaced)
+\t\tput_files_struct(displaced);
+\treturn retval;
 """
-    assert body.count(old) == 1
+    new = """\tfree_bprm(bprm);
+\tkfree(pathbuf);
+#ifdef CONFIG_KSU_SUSFS
+\tif (unlikely(is_su_session))
+\t\t(void)ksu_handle_post_execveat_sucompat(&fd, &filename, &argv, &envp, &flags, &retval);
+#endif // #ifdef CONFIG_KSU_SUSFS
+\tif (filename)
+\t\tputname(filename);
+\tif (displaced)
+\t\tput_files_struct(displaced);
+\treturn retval;
+"""
+    assert body.count(old) == 1, body.count(old)
     body = body.replace(old, new)
     return text[:start] + body + text[end:]
 
@@ -64,4 +54,4 @@ orig_flow:
 if __name__ == "__main__":
     path = Path(sys.argv[1])
     path.write_text(fix(path.read_text()))
-    print("Installed success-only SUSFS SU descriptor hook:", path)
+    print("Installed success-only BakaSU SUSFS post-exec hook:", path)
