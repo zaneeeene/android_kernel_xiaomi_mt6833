@@ -56,7 +56,7 @@ Builds are produced by the GitHub Actions workflow. Flashable packages follow
 the usual Aqua-style release naming:
 
 - `FrostKernel-V3.4-Vanilla.zip`
-- `FrostKernel-V3.4-ReSukiSU.zip` (with the SUSFS exec-descriptor fix)
+- `FrostKernel-V3.4-BakaSU.zip` (BakaSU + SUSFS v2.4)
 
 Each artifact also contains the compiled `Image.gz`, kernel config, version
 headers, checksums, build metadata, and the companion VintfCompat2 module.
@@ -66,7 +66,7 @@ background on each fix.
 ## Installation
 
 1. Download the flashable `FrostKernel-V3.4-*.zip` for your root setup
-   (`ReSukiSU` or `Vanilla`).
+   (`BakaSU` or `Vanilla`).
 2. Flash it with your kernel manager/recovery (AnyKernel3 ZIP).
 3. Install `FrostKernel-HyperOS-V816-Kver5.10.275-VintfCompat2.zip` from your
    root manager if you want to remove the VINTF reboot warning.
@@ -82,7 +82,7 @@ Verify the reported kernel with `uname -r` (`5.10.275-FrostKernel`). With the Vu
 - [Addster09](https://github.com/Addster09) — Aqua Kernel V3.4 base.
 - [KevinLmK0702](https://github.com/KevinLmK0702) — mix kernel stability fixes
   and Mali r38p1 DDK; userspace Mali extension module.
-- All upstream Linux, MediaTek, Arm, and KernelSU/SUSFS contributors.
+- All upstream Linux, MediaTek, Arm, and KernelSU/BakaSU/SUSFS contributors.
 
 ## License
 

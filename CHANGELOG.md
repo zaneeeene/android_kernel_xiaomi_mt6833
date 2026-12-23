@@ -1,5 +1,15 @@
 # FrostKernel Changelog
 
+## V3.4 root update: BakaSU + SUSFS v2.4
+
+- Replaced the ReSukiSU root variant with BakaSU commit
+  `4ccbfff022d30158990098e915066f10dc273534` and NonGKI SUSFS v2.4 hooks,
+  paired with an Aqua-adapted SUSFS v2.4.0 patch.
+- Preserved the guarded success-only SU post-exec FD install and updated the
+  SUSFS `ksu_handle_sys_read` hook to BakaSU's 3-argument signature.
+- Flashable packages: `FrostKernel-V3.4-Vanilla.zip` and
+  `FrostKernel-V3.4-BakaSU.zip`.
+
 ## V3.4 (FrostKernel)
 
 Base: Aqua Kernel V3.4 (`d81fee89be1c86979a2421933a0741f55918cc44`), Linux
@@ -45,12 +55,13 @@ Base: Aqua Kernel V3.4 (`d81fee89be1c86979a2421933a0741f55918cc44`), Linux
 - Kernel release now includes the `-FrostKernel` local-version suffix
   (`5.10.275-FrostKernel`).
 - Flashable packages follow the Aqua-style release naming:
-  `FrostKernel-V3.4-Vanilla.zip` and `FrostKernel-V3.4-ReSukiSU.zip`.
+  `FrostKernel-V3.4-Vanilla.zip`; the updated root package is
+  `FrostKernel-V3.4-BakaSU.zip`.
 
 ### Root variants
 
 - **Vanilla** — no root integration.
-- **ReSukiSU** — ReSukiSU + SUSFS with the ExecFix1 descriptor fix.
+- **BakaSU** — BakaSU + SUSFS v2.4 with the guarded post-exec descriptor hook.
 
 ### Previous base fixes included from AquaV3.5 history
 

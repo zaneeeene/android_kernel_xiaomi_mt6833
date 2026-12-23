@@ -10,8 +10,10 @@ Two kernel fixes from the released AquaV3.5 history are applied on top:
 - `8a0ed768151e7835ce6ecc12c243303f560bea48`: fix hostless PCM streams
   used by 64-bit voice-call audio HALs.
 
-The Aqua 3.4 ReSukiSU/SUSFS revisions remain pinned. The Aqua 3.5 BakaSU,
-SUSFS update and toolchain changes are not part of this sync.
+The root variant uses BakaSU commit
+`4ccbfff022d30158990098e915066f10dc273534` with NonGKI SUSFS v2.4 hooks at
+`9cf4a5cf8598f4ed0cb4ecf3513702eaf0d32a4b` and an Aqua-adapted SUSFS v2.4.0
+patch (`scripts/ci/susfs_patch_to_4.14_frost.patch`).
 
 The release is reported as `5.10.275-FrostKernel`: `KERNELVERSION` comes from this assignment in `Makefile`, and `CONFIG_LOCALVERSION="-FrostKernel"` appends the suffix:
 
@@ -27,14 +29,14 @@ that the selected BPF programs can run.
 
 Run the kernel build workflow from the Actions tab.
 Compilation happens only on GitHub-hosted Ubuntu runners. The workflow
-builds Vanilla and/or ReSukiSU using `everpal_defconfig`, Clang 22 and
-the upstream Aqua 3.4 build flags. Root integration uses the same hook and
-SUSFS procedure as the tag's `build.sh`, with dependency revisions pinned
-to snapshots preceding the Aqua 3.4 release. The generic SUSFS patch is
-adapted to Aqua's two-argument vfs_open, statx layout, and split smaps
-implementation, then checked with a dry run and zero patch fuzz. The
-obsolete taskmmu add-on is superseded by the current SUSFS inode-state
-checks in the adapted patch. The toolchain archive's
+builds Vanilla and/or BakaSU using `everpal_defconfig`, Clang 22 and
+the upstream Aqua 3.4 build flags. BakaSU is cloned by its own `setup.sh`
+at the pinned revision, after which the adapted SUSFS v2.4.0 patch and the
+NonGKI inline-hook script are applied. The adapted patch resolves Aqua's
+two-argument vfs_open, split smaps and statx differences and is checked
+with a dry run and zero patch fuzz. The build script also keeps BakaSU's
+post-exec SU FD hook on the successful exec path and matches its
+3-argument `ksu_handle_sys_read` signature. The toolchain archive's
 SHA-256 is verified before extraction.
 
 Each successful build checks the reported release in both `utsrelease.h`
@@ -45,34 +47,28 @@ revisions, checksums and the runtime root-integration source diff.
 
 No image is flashed by the workflow. Artifacts are retained for 14 days.
 
-## ReSukiSU ExecFix1
+## BakaSU root integration
 
-The first spoofed ReSukiSU package stalls on stock Android 13. Its recovered
-zygote tombstone records `Unsupported st_mode for FD 3: Unknown` and identifies
-FD 3 as `anon_inode:[ksu_driver_su]`. Zygote aborts before forking system_server.
+The root variant now ships BakaSU `4ccbfff022d3` (`v1.0.0` plus follow-up
+fixes) with SUSFS v2.4.0. BakaSU's `susfs_compat.mk` checks for a direct
+`ksu_install_su_fd` call in `fs/exec.c`; when absent it relies on a
+post-exec callback. The NonGKI SUSFS inline-hook script inserts the callback
+before `out_free:`, which in this 4.14 exec path is reached only on failure.
+`scripts/ci/fix-susfs-exec.py` moves it to the successful return path before
+`putname(filename)`, and `scripts/ci/test-susfs-exec.py` verifies the guarded
+BakaSU callback with the real hook snippet.
 
-The pinned legacy SUSFS integration lacks both a post-exec hook and a direct
-`ksu_install_su_fd` call. ReSukiSU enables its fallback bprm_committed_creds
-callback, whose post-exec handler checks the SU-transition flag only for
-CONFIG_KSU_MANUAL_HOOK. That option is disabled in this SUSFS configuration,
-so ordinary execs receive a SU session descriptor.
-
-`scripts/ci/fix-susfs-exec.py` completes the SUSFS hook in fs/exec.c. It records
-whether the existing ReSukiSU pre-exec handler accepted a permitted SU request
-and installs the descriptor only after that exec succeeds. The direct call
-also activates ReSukiSU's existing compatibility check that suppresses FD
-creation in the fallback LSM callback. Ordinary launches and failed execs
-receive no descriptor. Root support and the requested version spoof remain.
-
-The runner executes 16 userspace regression cases using the actual exec
-snippets and pinned ReSukiSU post-exec callback with kernel stubs. The original
-integration reproduces the ordinary-exec leak; the corrected integration
-passes the cases. These tests establish control flow, not device bootability
-or BPF compatibility. The root correction is identified by `ExecFix1`.
+The same NonGKI script still emits the older 1-argument
+`ksu_handle_sys_read(fd)` call. `scripts/ci/fix-susfs-read.py` updates the
+declaration and call to BakaSU's 3-argument signature
+`ksu_handle_sys_read(fd, &buf, &count)`. Both scripts are idempotent helper
+checks in CI and do not add a direct FD install call, preserving BakaSU's
+guarded post-exec and LSM fallback behavior. These tests establish control
+flow, not device bootability or BPF compatibility.
 
 ## Wi-Fi statistics panic: WifiFix1
 
-The port booted after ExecFix1 but panicked during setup while an Oplus
+The port booted after the descriptor fix but panicked during setup while an Oplus
 vendor process queried Wi-Fi statistics. The captured call trace is
 `statsGetTxInfoHdlr -> mtk_cfg80211_vendor_get_trx_stats -> nl80211_vendor_cmd`.
 The faulting load uses a null PLE register descriptor at offset 0x1b0.
@@ -141,7 +137,7 @@ remain. It does not add 5.10 features or certify compatibility with a real
 5.10 kernel.
 
 Installation requires Android's root manager with working system-file
-mounting. KernelSU/ReSukiSU needs a mount metamodule (this phone already has
+mounting. KernelSU/BakaSU needs a mount metamodule (this phone already has
 Magic Mount-rs). The installer checks evergreen, the exact ROM fingerprint,
 the reported release and the original matrix SHA-256. Other ROMs and altered
 matrices are rejected. Install this module separately and reboot when ready.
