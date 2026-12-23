@@ -586,24 +586,28 @@ static int gf_fb_notifier_callback(struct notifier_block *self,
         if (evdata && evdata->data && event == DRM_EVENT_BLANK && gf_dev) {
 		blank = *(int *)evdata->data;
 
-		pr_info("[XMFP]: [%s] : enter, blank=0x%x\n", __func__, blank);
+		gf_debug(DEBUG_LOG, "[XMFP]: [%s] : enter, blank=0x%x\n",
+			 __func__, blank);
 
 		switch (blank) {
 		case DRM_BLANK_UNBLANK:
 			gf_dev->fb_black = 0;
-			pr_info("[XMFP]: [%s] : lcd on notify\n", __func__);
+			gf_debug(DEBUG_LOG, "[XMFP]: [%s] : lcd on notify\n",
+				 __func__);
 			gf_netlink_send(gf_dev, GF_NETLINK_SCREEN_ON);
 			break;
 
 		case DRM_BLANK_POWERDOWN:
 			gf_dev->fb_black = 1;
 			gf_dev->wait_finger_down = true;
-			pr_info("[XMFP]: [%s] : lcd off notify\n", __func__);
+			gf_debug(DEBUG_LOG, "[XMFP]: [%s] : lcd off notify\n",
+				 __func__);
 			gf_netlink_send(gf_dev, GF_NETLINK_SCREEN_OFF);
 			break;
 
 		default:
-			pr_info("[XMFP]: [%s] : other notifier, ignore\n", __func__);
+			gf_debug(DEBUG_LOG, "[XMFP]: [%s] : other notifier, ignore\n",
+				 __func__);
 			break;
 		}
 	}

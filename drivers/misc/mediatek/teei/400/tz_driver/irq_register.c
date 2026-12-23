@@ -24,6 +24,7 @@
 #include <linux/notifier.h>
 #include <linux/slab.h>
 #include <linux/vmalloc.h>
+#include <linux/jiffies.h>
 
 #include "teei_id.h"
 #include <teei_secure_api.h>
@@ -36,6 +37,7 @@
 #include <notify_queue.h>
 #include <fdrv.h>
 #include <teei_smc_call.h>
+#include "teei_common.h"
 #include "teei_task_link.h"
 
 #define IMSG_TAG "[tz_driver]"
@@ -257,10 +259,17 @@ int teei_smc(unsigned long long smc_id, unsigned long long p1,
 		unsigned long long p2, unsigned long long p3)
 {
 	unsigned long long smc_type = 2;
+	unsigned long timeout;
 	int retVal = 0;
 
+	timeout = jiffies + msecs_to_jiffies(TEEI_SMC_SWITCH_TIMEOUT_MS);
 	smc_type = teei_secure_call(smc_id, p1, p2, p3);
 	while (1) {
+		if (time_after(jiffies, timeout)) {
+			IMSG_ERROR("TEEI: SMC call 0x%llx timed out\n", smc_id);
+			return -ETIMEDOUT;
+		}
+
 		if (smc_type == SMC_CALL_INTERRUPTED_IRQ)
 			smc_type = teei_secure_call(NT_SCHED_T, 0, 0, 0);
 		else {
@@ -269,15 +278,18 @@ int teei_smc(unsigned long long smc_id, unsigned long long p1,
 				smc_type = teei_secure_call(
 						NT_SCHED_T, 0, 0, 0);
 				continue;
-			} else if (retVal == TEEI_WORK_DONE)
+			} else if (retVal == TEEI_WORK_DONE) {
+				retVal = 0;
 				break;
+			}
 
 			IMSG_ERROR("ut_smc_handler return %d!\n", retVal);
+			retVal = -EIO;
 			break;
 		}
 	}
 
-	return 0;
+	return retVal;
 }
 
 static irqreturn_t ut_drv_irq_handler(int irq, void *dev)

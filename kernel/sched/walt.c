@@ -92,7 +92,11 @@ walt_dec_cumulative_runnable_avg(struct rq *rq,
 				 struct task_struct *p)
 {
 	rq->cumulative_runnable_avg -= p->ravg.demand;
-	BUG_ON((s64)rq->cumulative_runnable_avg < 0);
+	if ((s64)rq->cumulative_runnable_avg < 0) {
+		WARN_ONCE(1, "WALT cumulative_runnable_avg underflow on CPU%d\n",
+			  rq->cpu);
+		rq->cumulative_runnable_avg = 0;
+	}
 
 	/*
 	 * on_rq will be 1 for sleeping tasks. So check if the task
@@ -110,9 +114,12 @@ walt_fixup_cumulative_runnable_avg(struct rq *rq,
 	s64 task_load_delta = (s64)new_task_load - task_load(p);
 
 	rq->cumulative_runnable_avg += task_load_delta;
-	if ((s64)rq->cumulative_runnable_avg < 0)
-		panic("cra less than zero: tld: %lld, task_load(p) = %u\n",
-			task_load_delta, task_load(p));
+	if ((s64)rq->cumulative_runnable_avg < 0) {
+		WARN_ONCE(1,
+			  "WALT cumulative_runnable_avg underflow: delta=%lld load=%u\n",
+			  task_load_delta, task_load(p));
+		rq->cumulative_runnable_avg = 0;
+	}
 
 	fixup_cum_window_demand(rq, task_load_delta);
 }

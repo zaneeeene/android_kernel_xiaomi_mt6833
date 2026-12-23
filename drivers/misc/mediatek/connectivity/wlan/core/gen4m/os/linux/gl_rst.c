@@ -71,6 +71,7 @@
  *******************************************************************************
  */
 #include <linux/kernel.h>
+#include <linux/jiffies.h>
 #include <linux/workqueue.h>
 
 #include "precomp.h"
@@ -728,18 +729,29 @@ void glRstSetRstEndEvent(void)
 
 }
 
+#define GL_RST_STATE_TIMEOUT_MS 5000
+#define GL_RST_READY_TIMEOUT_MS 10000
+#define GL_RST_COMPLETION_TIMEOUT_MS 10000
+
 int glRstwlanPreWholeChipReset(enum consys_drv_type type, char *reason)
 {
 	bool bRet = 0;
 	struct GLUE_INFO *prGlueInfo;
 	struct ADAPTER *prAdapter = NULL;
+	unsigned long timeout;
 
 	WIPHY_PRIV(wlanGetWiphy(), prGlueInfo);
 	prAdapter = prGlueInfo->prAdapter;
 
 	DBGLOG(INIT, INFO,
 			"Enter glRstwlanPreWholeChipReset.\n");
+	timeout = jiffies + msecs_to_jiffies(GL_RST_STATE_TIMEOUT_MS);
 	while (get_wifi_process_status() == 1) {
+		if (time_after(jiffies, timeout)) {
+			DBGLOG(REQ, ERROR,
+				"Wi-Fi on/off still ongoing, abort reset\n");
+			return bRet;
+		}
 		DBGLOG(REQ, WARN,
 			"Wi-Fi on/off process is ongoing, wait here.\n");
 		msleep(100);
@@ -755,16 +767,24 @@ int glRstwlanPreWholeChipReset(enum consys_drv_type type, char *reason)
 	g_WholeChipRstReason = reason;
 
 	if (glRstCheckRstCriteria()) {
+		timeout = jiffies + msecs_to_jiffies(GL_RST_STATE_TIMEOUT_MS);
 		while (kalIsResetting()) {
+			if (time_after(jiffies, timeout)) {
+				DBGLOG(REQ, ERROR,
+					"Wi-Fi reset stuck, abort whole chip reset\n");
+				return bRet;
+			}
 			DBGLOG(REQ, WARN, "wifi driver is resetting\n");
 			msleep(100);
 		}
+		timeout = jiffies + msecs_to_jiffies(GL_RST_READY_TIMEOUT_MS);
 		while ((!prGlueInfo) ||
 			(prGlueInfo->u4ReadyFlag == 0) ||
 			(g_IsWfsysRstDone == FALSE)) {
 			WIPHY_PRIV(wlanGetWiphy(), prGlueInfo);
 			DBGLOG(REQ, WARN, "wifi driver is not ready\n");
-			if (g_IsWfsysResetOnFail == TRUE) {
+			if (g_IsWfsysResetOnFail == TRUE ||
+			    time_after(jiffies, timeout)) {
 				DBGLOG(REQ, WARN,
 					"wifi driver reset fail, need whole chip reset.\n");
 				g_IsWholeChipRst = TRUE;
@@ -784,8 +804,14 @@ int glRstwlanPreWholeChipReset(enum consys_drv_type type, char *reason)
 		else if (g_IsWfsysBusHang)
 			DBGLOG(INIT, INFO, "WFSYS bus hang!!!\n");
 
+		timeout = jiffies + msecs_to_jiffies(GL_RST_STATE_TIMEOUT_MS);
 		while (kalIsResetting() &&
 				fgIsDrvTriggerWholeChipReset == FALSE) {
+			if (time_after(jiffies, timeout)) {
+				DBGLOG(REQ, ERROR,
+					"Wi-Fi reset stuck, abort reset event\n");
+				return bRet;
+			}
 			DBGLOG(REQ, WARN, "Wi-Fi driver is resetting\n");
 			msleep(100);
 		}
@@ -797,15 +823,26 @@ int glRstwlanPreWholeChipReset(enum consys_drv_type type, char *reason)
 #endif
 		kalSetRstEvent();
 	}
-	wait_for_completion(&g_RstOffComp);
-	DBGLOG(INIT, INFO, "Wi-Fi is off successfully.\n");
+	if (!wait_for_completion_timeout(&g_RstOffComp,
+			msecs_to_jiffies(GL_RST_COMPLETION_TIMEOUT_MS)))
+		DBGLOG(REQ, ERROR, "wait Wi-Fi reset off timed out\n");
+	else
+		DBGLOG(INIT, INFO, "Wi-Fi is off successfully.\n");
 
 	return bRet;
 }
 
 int glRstwlanPostWholeChipReset(void)
 {
+	unsigned long timeout;
+
+	timeout = jiffies + msecs_to_jiffies(GL_RST_STATE_TIMEOUT_MS);
 	while (get_wifi_process_status() == 1) {
+		if (time_after(jiffies, timeout)) {
+			DBGLOG(REQ, ERROR,
+				"Wi-Fi on/off still ongoing, skip reset wait\n");
+			return 0;
+		}
 		DBGLOG(REQ, WARN,
 			"Wi-Fi on/off process is ongoing, wait here.\n");
 		msleep(100);
@@ -816,7 +853,9 @@ int glRstwlanPostWholeChipReset(void)
 	}
 	glRstSetRstEndEvent();
 	DBGLOG(INIT, INFO, "Wait Wi-Fi state recover.\n");
-	wait_for_completion(&g_RstOnComp);
+	if (!wait_for_completion_timeout(&g_RstOnComp,
+			msecs_to_jiffies(GL_RST_COMPLETION_TIMEOUT_MS)))
+		DBGLOG(REQ, ERROR, "wait Wi-Fi reset on timed out\n");
 
 	DBGLOG(INIT, INFO,
 		"Leave glRstwlanPostWholeChipReset (%d).\n",
