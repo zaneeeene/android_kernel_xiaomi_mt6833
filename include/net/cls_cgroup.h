@@ -46,6 +46,9 @@ static inline void sock_update_classid(struct sock_cgroup_data *skcd)
 {
 	u32 classid;
 
+	if (!cgroup_sk_alloc_disabled)
+		return;
+
 	classid = task_cls_classid(current);
 	sock_cgroup_set_classid(skcd, classid);
 }

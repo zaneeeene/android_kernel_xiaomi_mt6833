@@ -39,7 +39,12 @@ static inline u32 task_netprioidx(struct task_struct *p)
 
 static inline void sock_update_netprioidx(struct sock_cgroup_data *skcd)
 {
-	if (in_interrupt())
+	/*
+	 * Until net_prio is actually activated the socket keeps its cgroup
+	 * pointer so cgroup2 BPF matching and socket reference counting work.
+	 * On v2 hierarchies task_netprioidx() is non-zero before activation.
+	 */
+	if (in_interrupt() || !cgroup_sk_alloc_disabled)
 		return;
 
 	sock_cgroup_set_prioidx(skcd, task_netprioidx(current));

@@ -6180,7 +6180,7 @@ EXPORT_SYMBOL_GPL(cgroup_get_from_fd);
 #if defined(CONFIG_CGROUP_NET_PRIO) || defined(CONFIG_CGROUP_NET_CLASSID)
 
 DEFINE_SPINLOCK(cgroup_sk_update_lock);
-static bool cgroup_sk_alloc_disabled __read_mostly;
+bool cgroup_sk_alloc_disabled __read_mostly;
 
 void cgroup_sk_alloc_disable(void)
 {
@@ -6204,8 +6204,10 @@ void cgroup_sk_alloc(struct sock_cgroup_data *skcd)
 	}
 
 	/* Don't associate the sock with unrelated interrupted task's cgroup. */
-	if (in_interrupt())
+	if (in_interrupt()) {
+		skcd->no_refcnt = 1;
 		return;
+	}
 
 	rcu_read_lock();
 
@@ -6236,15 +6238,17 @@ void cgroup_sk_clone(struct sock_cgroup_data *skcd)
 		 * Don't use cgroup_get_live().
 		 */
 		cgroup_get(sock_cgroup_ptr(skcd));
+		cgroup_bpf_get(sock_cgroup_ptr(skcd));
 	}
 }
 
 void cgroup_sk_free(struct sock_cgroup_data *skcd)
 {
-	struct cgroup *cgrp = sock_cgroup_ptr(skcd);
+	struct cgroup *cgrp;
 
 	if (skcd->no_refcnt)
 		return;
+	cgrp = sock_cgroup_ptr(skcd);
 	cgroup_bpf_put(cgrp);
 	cgroup_put(cgrp);
 }

@@ -760,6 +760,7 @@ static inline void cgroup_path_from_kernfs_id(u64 id, char *buf, size_t buflen)
 
 #if defined(CONFIG_CGROUP_NET_PRIO) || defined(CONFIG_CGROUP_NET_CLASSID)
 extern spinlock_t cgroup_sk_update_lock;
+extern bool cgroup_sk_alloc_disabled;
 #endif
 
 void cgroup_sk_alloc_disable(void);
