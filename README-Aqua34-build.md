@@ -190,6 +190,30 @@ complete original XML structure.
   forever.
 - The Goodix fingerprint driver defaults to error-level logging and no longer
   prints every SPI clock toggle or screen blank/unblank event.
+- Ported standalone stability fixes from `KevinLmK0702/kernel_xiaomi_mt6833_mix`:
+  `cpufreq` governor sysfs now rejects writes to read-only tunables instead of
+  calling a NULL store callback, WALT also guards `walt_ktime_clock()` with
+  `timekeeping_suspended`, and the accdet plugout debounce is raised to avoid
+  unreliable headset detection.
+
+## Mali r38p1 DDK and Vulkan 1.3
+
+The Mali Valhall **r38p1-01eac0** kernel DDK and its GED/GPU-DVFS changes are
+ported from the `lineage-24.0-experimental` branch of
+`KevinLmK0702/kernel_xiaomi_mt6833_mix`. `CONFIG_MTK_GPU_VERSION` is now
+`"mali valhall r38p1"`, and the GED fixes include the missing `MTK_GED_KPI`
+define, corrected frame KPI accounting, and holding the programmed GPU OPP in
+the fallback path. The follow-up change that commits GPU OPP updates from a
+workqueue instead of the DVFS timer is included.
+
+The matching userspace driver overlay is built from the `mali_r38p1` branch of
+`KevinLmK0702/mix_kernel_extension` (`./build.sh vulkan` or `./build.sh gles`).
+Kernel and userspace DDK versions must match or EGL/Vulkan initialization fails
+with `Kernel version mismatch`. The `vulkan` variant adds the 1.3 ICD and
+permission declaration so SurfaceFlinger can use Skia Vulkan; the `gles`
+variant keeps SurfaceFlinger on GLES while apps still use Vulkan 1.3. On
+HyperOS, use the `gles` variant if the desktop bottom black-band issue with the
+Vulkan compositor is present.
 
 ## Droidspaces support
 
