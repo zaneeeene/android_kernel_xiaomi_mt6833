@@ -116,7 +116,7 @@ original failure, exercises the real header-generation script and checks the
 compiled image against HyperOS's default and Indonesia fallback expressions
 and AOSP's uname expression. Packages containing this fix end in `BannerFix1`.
 
-## HyperOS reboot warning: separate VintfCompat1 module
+## HyperOS reboot warning: separate VintfCompat2 module
 
 The boot log reports `Vendor interface is incompatible, error=1`, followed
 by `Build fingerprint is not consistent, warning user`. On this Treble device,
@@ -126,12 +126,19 @@ The device's real libvintf reports that kernel FCM level 5 cannot accept
 4.14.357 makes verification pass. Adding an Android 12 release suffix alone
 still fails the newer kernel config requirements.
 
-The companion `Aqua-HyperOS-V816-Kver5.10.275-VintfCompat1.zip` is a root-manager
+VintfCompat1 copied the 4.14 config rules unchanged, including the stock
+requirements `CONFIG_SYSVIPC=n` and `CONFIG_IP6_NF_NAT=n`. The Droidspaces
+configuration enables both options, so VINTF still rejected the kernel and
+the reboot popup remained. VintfCompat2 keeps every original requirement and
+condition, except those two values are changed to `y` in the 5.10.275 alias
+entries to match this kernel.
+
+The companion `Aqua-HyperOS-V816-Kver5.10.275-VintfCompat2.zip` is a root-manager
 module, **not a recovery-flashable kernel ZIP**. It overlays this ROM's
 framework compatibility matrix 5, adding 5.10.275 as an alias of the existing
-4.14 entries, including all config requirements and conditions. All original
-entries, HAL checks and other compatibility checks remain. It does not add
-5.10 features or certify compatibility with a real 5.10 kernel.
+4.14 entries. All original entries, HAL checks and other compatibility checks
+remain. It does not add 5.10 features or certify compatibility with a real
+5.10 kernel.
 
 Installation requires Android's root manager with working system-file
 mounting. KernelSU/ReSukiSU needs a mount metamodule (this phone already has
@@ -151,8 +158,30 @@ the user still needs to install and reboot to validate the warning is gone.
 
 CI includes the module, its manifest and checksums in each kernel artifact.
 The fixture is the exact tested ROM matrix, pinned by SHA-256. The builder
-verifies that every alias retains its original 4.14 rules and that removing
-the added aliases yields the complete original XML structure.
+verifies that every alias retains its 4.14 rules apart from the two relaxed
+Droidspaces config values and that removing the added aliases yields the
+complete original XML structure.
+
+## Stability fixes
+
+- `cgroup_sk_clone()` now takes the missing `cgroup_bpf_get()` reference,
+  matching mainline `ad0f75e5f57c` and fixing the `percpu ref
+  (cgroup_bpf_release_fn) <= 0` warning and its use-after-free risk.
+- `CONFIG_CGROUP_NET_PRIO=y` (needed by Droidspaces) no longer overwrites the
+  socket cgroup pointer before net_prio is actually activated, and the
+  no-refcount bit is preserved when the legacy prioidx/classid mode is
+  entered.
+- Microtrust TEE waits in `teei_forward_call()`, `fdrv_notify()` and
+  `teei_change_log_status()` have a 5 second timeout and return `-ETIMEDOUT`
+  instead of blocking forever. A wakeup source is held during the wait, and
+  the TEE worker thread no longer exits on a transient error. This prevents a
+  stalled TEE command from blocking `system_server` on fingerprint
+  authentication until the Android watchdog restarts the framework.
+- WALT reads the suspended clock with `ktime_get_mono_fast_ns()` so suspend
+  no longer emits the `timekeeping.c` warning on every resume. The normal
+  `/dev/tz_vfs` freezer interruption message is only logged at debug level.
+- The Goodix fingerprint driver defaults to error-level logging and no longer
+  prints every SPI clock toggle.
 
 ## Droidspaces support
 

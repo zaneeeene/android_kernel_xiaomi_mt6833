@@ -13,6 +13,16 @@ import zipfile
 FINGERPRINT = 'POCO/evergreen_global/evergreen:13/TP1A.220624.014/V816.0.1.0.TGBMIXM:user/release-keys'
 SOURCE_SHA256 = 'b9b688341525d7a2998badfaaca3346076af05ec3c12c220ecad365dd885d0cc'
 TARGET = 'system/etc/vintf/compatibility_matrix.5.xml'
+# Droidspaces enables these; the stock FCM forbids them for Android kernels.
+RELAXED_KERNEL_CONFIGS = ('CONFIG_SYSVIPC', 'CONFIG_IP6_NF_NAT')
+
+
+def relax_kernel_block(block):
+    for key in RELAXED_KERNEL_CONFIGS:
+        pattern = (r'(<key>' + re.escape(key) +
+                   r'</key>\s*<value type="tristate">)n(</value>)')
+        block = re.sub(pattern, r'\1y\2', block)
+    return block
 
 
 def semantic_tree(element):
@@ -33,19 +43,25 @@ def main():
     blocks = [b for b in blocks if re.match(r'    <kernel\b[^>]*version="4\.14\.', b)]
     expected = [k for k in original_tree.findall('kernel') if k.get('version', '').startswith('4.14.')]
     assert len(blocks) == len(expected) and len(blocks) > 1, len(blocks)
-    clones = [re.sub(r'version="4\.14\.[0-9]+"', 'version="5.10.275"', b, count=1) for b in blocks]
-    comment = ('    <!-- VintfCompat1: Aqua 4.14.357 reports 5.10.275. The entries below\n'
-               '         retain this ROM\'s complete 4.14 kernel requirements and conditions.\n'
+    clones = [relax_kernel_block(
+                  re.sub(r'version="4\.14\.[0-9]+"',
+                         'version="5.10.275"', b, count=1))
+              for b in blocks]
+    comment = ('    <!-- VintfCompat2: Aqua 4.14.357 reports 5.10.275. The entries below\n'
+               '         retain this ROM\'s 4.14 kernel requirements and conditions,\n'
+               '         except CONFIG_SYSVIPC and CONFIG_IP6_NF_NAT are allowed as y\n'
+               '         because the Droidspaces configuration enables them.\n'
                '         This release alias does not certify Linux 5.10 functionality. -->\n')
     assert original.count('</compatibility-matrix>') == 1
     modified = original.replace('</compatibility-matrix>', comment + '\n'.join(clones) + '\n</compatibility-matrix>')
     tree = ET.fromstring(modified)
     aliases = [k for k in tree.findall('kernel') if k.get('version') == '5.10.275']
     assert len(aliases) == len(expected)
-    for before, alias in zip(expected, aliases):
-        restored = deepcopy(alias)
-        restored.set('version', before.get('version'))
-        assert semantic_tree(restored) == semantic_tree(before)
+    for before, alias, block in zip(expected, aliases, blocks):
+        expected_alias = ET.fromstring(relax_kernel_block(
+            re.sub(r'version="4\.14\.[0-9]+"',
+                   'version="5.10.275"', block, count=1)))
+        assert semantic_tree(alias) == semantic_tree(expected_alias)
         tree.remove(alias)
     assert semantic_tree(tree) == semantic_tree(original_tree), 'Existing compatibility rules changed'
     base_hash = SOURCE_SHA256
@@ -55,9 +71,10 @@ def main():
     (output / TARGET).write_text(modified)
     (output / 'module.prop').write_text(
         'id=aqua_hyperos_vintf_compat\nname=Aqua 5.10 release alias for HyperOS V816\n'
-        'version=VintfCompat1\nversionCode=1\nauthor=Zane\n'
+        'version=VintfCompat2\nversionCode=2\nauthor=Zane\n'
         'description=ROM-specific compatibility matrix alias for Aqua 4.14 reporting 5.10.275. '
-        'Retains the stock 4.14 config and HAL checks. Requires system file mounting.\n')
+        'Retains the stock 4.14 config and HAL checks, allowing the Droidspaces SYSVIPC and '
+        'IPv6 NAT options. Requires system file mounting.\n')
     (output / 'customize.sh').write_text(f'''#!/system/bin/sh
 [ "$BOOTMODE" = true ] || abort "Install using the root manager in Android."
 [ "$(getprop ro.product.device)" = evergreen ] || abort "Only evergreen is supported."
@@ -88,7 +105,7 @@ fi
 install_module
 exit 0
 ''')
-    package = destination / 'Aqua-HyperOS-V816-Kver5.10.275-VintfCompat1.zip'
+    package = destination / 'Aqua-HyperOS-V816-Kver5.10.275-VintfCompat2.zip'
     with zipfile.ZipFile(package, 'w', zipfile.ZIP_DEFLATED) as archive:
         for path in sorted(output.rglob('*')):
             if path.is_file():
@@ -98,8 +115,10 @@ exit 0
     state = {'package': str(package), 'original_matrix_sha256': base_hash,
              'overlay_matrix_sha256': hashlib.sha256(modified.encode()).hexdigest(),
              'package_sha256': hashlib.sha256(package.read_bytes()).hexdigest(),
-             'kernel_alias_entries': len(aliases), 'rom_fingerprint': FINGERPRINT}
-    (destination / 'VintfCompat1-manifest.json').write_text(json.dumps(state, indent=2) + '\n')
+             'kernel_alias_entries': len(aliases),
+             'relaxed_kernel_configs': list(RELAXED_KERNEL_CONFIGS),
+             'rom_fingerprint': FINGERPRINT}
+    (destination / 'VintfCompat2-manifest.json').write_text(json.dumps(state, indent=2) + '\n')
     print(json.dumps(state, indent=2))
     temporary.cleanup()
 
