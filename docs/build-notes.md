@@ -112,7 +112,7 @@ original failure, exercises the real header-generation script and checks the
 compiled image against HyperOS's default and Indonesia fallback expressions
 and AOSP's uname expression. Packages containing this fix end in `BannerFix1`.
 
-## HyperOS reboot warning: separate VintfCompat2 module
+## HyperOS reboot warning: separate FrostKernel-HyperOSPatches module
 
 The boot log reports `Vendor interface is incompatible, error=1`, followed
 by `Build fingerprint is not consistent, warning user`. On this Treble device,
@@ -129,7 +129,8 @@ the reboot popup remained. VintfCompat2 keeps every original requirement and
 condition, except those two values are changed to `y` in the 5.10.275 alias
 entries to match this kernel.
 
-The companion `FrostKernel-HyperOS-V816-Kver5.10.275-VintfCompat2.zip` is a root-manager
+The companion `FrostKernel-HyperOSPatches.zip` module (formerly named
+`FrostKernel-HyperOS-V816-Kver5.10.275-VintfCompat2.zip`) is a root-manager
 module, **not a recovery-flashable kernel ZIP**. It overlays this ROM's
 framework compatibility matrix 5, adding 5.10.275 as an alias of the existing
 4.14 entries. All original entries, HAL checks and other compatibility checks

@@ -49,7 +49,7 @@ Base: Aqua Kernel V3.4 (`d81fee89be1c86979a2421933a0741f55918cc44`), Linux
 - Mali Valhall **r38p1-01eac0** DDK with GED KPI/DVFS fixes and GPU OPP
   workqueue change, enabling Vulkan 1.3 when paired with the matching
   `mali_r38p1` userspace extension module.
-- Companion VintfCompat2 module adds the `5.10.275` alias to the HyperOS
+- Companion `FrostKernel-HyperOSPatches` module adds the `5.10.275` alias to the HyperOS
   level-5 compatibility matrix, allowing the Droidspaces `CONFIG_SYSVIPC=y`
   and `CONFIG_IP6_NF_NAT=y` settings and removing the reboot warning.
 - Kernel release now includes the `-FrostKernel` local-version suffix

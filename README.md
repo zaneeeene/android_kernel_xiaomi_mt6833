@@ -45,7 +45,7 @@ initialization failures and `Kernel version mismatch` in `dmesg`.
 ### Version spoof and VINTF
 
 The kernel reports `5.10.275-FrostKernel` while remaining Linux 4.14.357. The companion
-`FrostKernel-HyperOS-V816-Kver5.10.275-VintfCompat2.zip` module (KernelSU/Magisk,
+`FrostKernel-HyperOSPatches.zip` module (KernelSU/Magisk,
 not a kernel ZIP) adds the 5.10.275 alias to the ROM's level-5 compatibility
 matrix so the reboot warning is gone. It keeps the module ID
 `aqua_hyperos_vintf_compat` for in-place updates.
@@ -59,7 +59,7 @@ the usual Aqua-style release naming:
 - `FrostKernel-V3.4-BakaSU.zip` (BakaSU + SUSFS v2.4)
 
 Each artifact also contains the compiled `Image.gz`, kernel config, version
-headers, checksums, build metadata, and the companion VintfCompat2 module.
+headers, checksums, build metadata, and the companion FrostKernel-HyperOSPatches module.
 See [docs/build-notes.md](docs/build-notes.md) for the technical build log and
 background on each fix.
 
@@ -68,7 +68,7 @@ background on each fix.
 1. Download the flashable `FrostKernel-V3.4-*.zip` for your root setup
    (`BakaSU` or `Vanilla`).
 2. Flash it with your kernel manager/recovery (AnyKernel3 ZIP).
-3. Install `FrostKernel-HyperOS-V816-Kver5.10.275-VintfCompat2.zip` from your
+3. Install `FrostKernel-HyperOSPatches.zip` from your
    root manager if you want to remove the VINTF reboot warning.
 4. For Vulkan 1.3, install the matching `mali_r38p1_vk13-v6-gles.zip` or
    `mali_r38p1_vk13-v6-vulkan.zip` module from the same root manager.

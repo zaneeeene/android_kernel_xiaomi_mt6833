@@ -47,7 +47,7 @@ def main():
                   re.sub(r'version="4\.14\.[0-9]+"',
                          'version="5.10.275"', b, count=1))
               for b in blocks]
-    comment = ('    <!-- VintfCompat2: FrostKernel (Aqua 4.14.357 base) reports 5.10.275. The entries below\n'
+    comment = ('    <!-- FrostKernel-HyperOSPatches: FrostKernel (Aqua 4.14.357 base) reports 5.10.275. The entries below\n'
                '         retain this ROM\'s 4.14 kernel requirements and conditions,\n'
                '         except CONFIG_SYSVIPC and CONFIG_IP6_NF_NAT are allowed as y\n'
                '         because the Droidspaces configuration enables them.\n'
@@ -70,9 +70,9 @@ def main():
     (output / 'system/etc/vintf').mkdir(parents=True, exist_ok=True)
     (output / TARGET).write_text(modified)
     (output / 'module.prop').write_text(
-        'id=aqua_hyperos_vintf_compat\nname=FrostKernel 5.10 release alias for HyperOS V816\n'
+        'id=aqua_hyperos_vintf_compat\nname=FrostKernel-HyperOSPatches\n'
         'version=VintfCompat2\nversionCode=2\nauthor=Zane\n'
-        'description=FrostKernel compatibility matrix alias for the Aqua 4.14 base reporting 5.10.275. '
+        'description=FrostKernel-HyperOSPatches compatibility matrix alias for the Aqua 4.14 base reporting 5.10.275. '
         'Retains the stock 4.14 config and HAL checks, allowing the Droidspaces SYSVIPC and '
         'IPv6 NAT options. Requires system file mounting.\n')
     (output / 'customize.sh').write_text(f'''#!/system/bin/sh
@@ -86,7 +86,7 @@ actual=${{actual%% *}}
 [ "$actual" = {base_hash} ] || abort "Matrix differs from the tested ROM; remove conflicting overlays first."
 ui_print "Adding the reported 5.10.275 release as an alias of the real 4.14 requirements."
 ui_print "All original kernel config, conditional and HAL checks remain."
-ui_print "KernelSU/ReSukiSU requires a working system file mount metamodule."
+ui_print "KernelSU/BakaSU requires a working system file mount metamodule."
 ui_print "Disable this module before reverting to an unspoofed kernel or changing ROM."
 set_perm_recursive "$MODPATH" 0 0 0755 0644
 ''')
@@ -105,7 +105,7 @@ fi
 install_module
 exit 0
 ''')
-    package = destination / 'FrostKernel-HyperOS-V816-Kver5.10.275-VintfCompat2.zip'
+    package = destination / 'FrostKernel-HyperOSPatches.zip'
     with zipfile.ZipFile(package, 'w', zipfile.ZIP_DEFLATED) as archive:
         for path in sorted(output.rglob('*')):
             if path.is_file():
@@ -118,7 +118,7 @@ exit 0
              'kernel_alias_entries': len(aliases),
              'relaxed_kernel_configs': list(RELAXED_KERNEL_CONFIGS),
              'rom_fingerprint': FINGERPRINT}
-    (destination / 'VintfCompat2-manifest.json').write_text(json.dumps(state, indent=2) + '\n')
+    (destination / 'FrostKernel-HyperOSPatches-manifest.json').write_text(json.dumps(state, indent=2) + '\n')
     print(json.dumps(state, indent=2))
     temporary.cleanup()
 

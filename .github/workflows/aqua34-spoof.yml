@@ -78,7 +78,7 @@ jobs:
             echo 'Includes released MGLRU stability and 64-bit hostless PCM fixes.'
             echo 'WifiFix1 repairs the legacy CONNAC statistics panic and reply layout.'
             echo 'BannerFix1 makes compiler annotations readable by HyperOS Settings.'
-            echo 'The VINTF boot warning needs the separate ROM-specific VintfCompat2 module.'
+            echo 'The VINTF boot warning needs the separate FrostKernel-HyperOSPatches module.'
             echo 'The release was checked in utsrelease.h and the compiled Image.gz.'
             echo 'BakaSU packages use BakaSU with SUSFS v2.4.'
             echo 'Download the matching artifact and extract the inner flashable ZIP.'

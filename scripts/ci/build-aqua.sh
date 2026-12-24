@@ -139,7 +139,7 @@ fi
     printf 'WifiFix1: legacy CONNAC PLE counters, packed TLVs, error propagation\n'
     printf 'WLAN regression: six hardware-stub configurations passed\n'
     printf 'BannerFix1: bracket compiler annotations for HyperOS Settings parsing\n'
-    printf 'HyperOS boot warning requires the separate VintfCompat2 module\n'
+    printf 'HyperOS boot warning requires the separate FrostKernel-HyperOSPatches module\n'
     printf 'KERNELVERSION = 5$(if 10,.10$(if 275,.275))\n'
     printf 'AnyKernel3: %s\nClang SHA-256: %s\n' "$ANYKERNEL_REV" "$CLANG_SHA256"
     if [[ "$variant" == BakaSU ]]; then
@@ -155,8 +155,8 @@ fi
     cd artifacts
     sha256sum "$package" Image.gz kernel.config utsrelease.h compile.h linux-version.h \
         build-source-changes.diff build-info.txt stable-commits.txt > SHA256SUMS
-    sha256sum FrostKernel-HyperOS-V816-Kver5.10.275-VintfCompat2.zip \
-        VintfCompat2-manifest.json >> SHA256SUMS
+    sha256sum FrostKernel-HyperOSPatches.zip \
+        FrostKernel-HyperOSPatches-manifest.json >> SHA256SUMS
     if [[ "$variant" == BakaSU ]]; then
         sha256sum bakasu-source-changes.diff >> SHA256SUMS
     fi
