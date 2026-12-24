@@ -1,4 +1,4 @@
-name: Aqua 3.4 Wi-Fi and HyperOS banner fixes - kernel version 5.10.275
+name: FrostKernel V3.4 build - kernel version 5.10.275
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
         description: Kernel variant to build
         type: choice
         default: Both
-        options: [Both, Vanilla, ReSukiSU]
+        options: [Both, Vanilla, BakaSU]
 
 permissions:
   contents: read
@@ -18,15 +18,15 @@ concurrency:
 
 jobs:
   build:
-    name: Aqua 3.4 / ${{ matrix.variant }}
+    name: FrostKernel 3.4 / ${{ matrix.variant }}
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        variant: ${{ fromJSON(inputs.variant == 'Vanilla' && '["Vanilla"]' || inputs.variant == 'ReSukiSU' && '["ReSukiSU"]' || '["Vanilla", "ReSukiSU"]') }}
+        variant: ${{ fromJSON(inputs.variant == 'Vanilla' && '["Vanilla"]' || inputs.variant == 'BakaSU' && '["BakaSU"]' || '["Vanilla", "BakaSU"]') }}
     steps:
-      - name: Checkout Aqua 3.4 with requested version spoof
+      - name: Checkout FrostKernel V3.4 source
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
@@ -49,7 +49,7 @@ jobs:
       - name: Upload flashable package and verified kernel
         uses: actions/upload-artifact@v4
         with:
-          name: AquaKernel-V3.4-${{ matrix.variant }}-Kver5.10.275${{ matrix.variant == 'ReSukiSU' && '-ExecFix1' || '' }}-WifiFix1-BannerFix1
+          name: FrostKernel-V3.4-${{ matrix.variant }}-Kver5.10.275-WifiFix1-BannerFix1
           path: artifacts/
           if-no-files-found: error
           retention-days: 14
@@ -58,7 +58,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: AquaKernel-V3.4-${{ matrix.variant }}-build-log
+          name: FrostKernel-V3.4-${{ matrix.variant }}-build-log
           path: |
             build.log
             out/.config
@@ -73,13 +73,14 @@ jobs:
           AQUA_VARIANT: ${{ matrix.variant }}
         run: |
           {
-            echo "### Aqua Kernel 3.4 / $AQUA_VARIANT"
+            echo "### FrostKernel V3.4 / $AQUA_VARIANT"
             echo 'Built from AquaV3.4; reported release 5.10.275; real source 4.14.357.'
             echo 'Includes released MGLRU stability and 64-bit hostless PCM fixes.'
             echo 'WifiFix1 repairs the legacy CONNAC statistics panic and reply layout.'
             echo 'BannerFix1 makes compiler annotations readable by HyperOS Settings.'
-            echo 'The VINTF boot warning needs the separate ROM-specific VintfCompat1 module.'
+            echo 'The VINTF boot warning needs the separate ROM-specific VintfCompat2 module.'
             echo 'The release was checked in utsrelease.h and the compiled Image.gz.'
+            echo 'BakaSU packages use BakaSU with SUSFS v2.4.'
             echo 'Download the matching artifact and extract the inner flashable ZIP.'
             echo 'Boot and BPF compatibility still require testing on the device.'
           } >> "$GITHUB_STEP_SUMMARY"
