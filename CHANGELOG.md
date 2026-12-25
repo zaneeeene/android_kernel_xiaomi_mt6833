@@ -1,5 +1,12 @@
 # FrostKernel Changelog
 
+## Fingerprint stability update
+
+- Fixed Goodix fingerprint stalls after rapid lock/unlock cycles by serializing
+  IRQ, SPI-clock and power-state ioctls, reference-counting the SPI clock, and
+  protecting the DRM blank/fingerprint wake flags against races.
+- Added a CI source regression check for the Goodix concurrency guards.
+
 ## V3.4 root update: BakaSU + SUSFS v2.4
 
 - Replaced the ReSukiSU root variant with BakaSU commit

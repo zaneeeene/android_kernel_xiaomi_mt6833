@@ -66,6 +66,20 @@ checks in CI and do not add a direct FD install call, preserving BakaSU's
 guarded post-exec and LSM fallback behavior. These tests establish control
 flow, not device bootability or BPF compatibility.
 
+## Goodix fingerprint screen-transition race
+
+Rapid lock/unlock cycles could leave the Goodix driver with its IRQ disabled
+or its SPI master clock off despite userspace having requested them. The
+driver updated `irq_count`, the SPI clock toggle and sensor power state in
+ioctl paths without serialization, while DRM blank notifications and the
+fingerprint IRQ handler accessed `fb_black`/`wait_finger_down` unlocked.
+
+The driver now protects IRQ, SPI-clock and power transitions with a mutex,
+uses a reference-counted SPI clock for nested enable/disable calls, and
+updates the DRM/fingerprint wake flags under a spinlock. Screen-on also clears
+any stale finger-down wait state. CI checks these guards with
+`scripts/ci/test-goodix-fp.py`.
+
 ## Wi-Fi statistics panic: WifiFix1
 
 The port booted after the descriptor fix but panicked during setup while an Oplus
