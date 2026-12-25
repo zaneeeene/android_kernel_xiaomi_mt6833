@@ -89,6 +89,7 @@ make_args=(O=out ARCH=arm64 'CC=ccache clang' LD=ld.lld LLVM=1 LLVM_IAS=1
     'KCFLAGS=-Wno-error=default-const-init-var-unsafe')
 python3 scripts/ci/test-wlan-trx.py "$source_dir"
 python3 scripts/ci/test-kernel-banner.py "$source_dir"
+python3 scripts/ci/test-goodix-fp.py "$source_dir"
 make "${make_args[@]}" everpal_defconfig
 if [[ "$variant" == BakaSU ]]; then
     grep -qx 'CONFIG_KSU=y' out/.config

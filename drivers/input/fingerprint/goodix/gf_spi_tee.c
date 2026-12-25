@@ -319,6 +319,7 @@ static void gf_hw_power_enable(struct gf_device *gf_dev, u8 onoff)
 	static int enable = 1;
 	pr_err("%s\n",__func__);
 
+	mutex_lock(&gf_dev->state_lock);
 	if (onoff && enable) {
 		pr_err("%s %d now reset sensor,pull low\n",__func__, __LINE__);
 		/* TODO:  set power  according to actual situation  */
@@ -334,40 +335,37 @@ static void gf_hw_power_enable(struct gf_device *gf_dev, u8 onoff)
 		pr_err("%s %d do nothing\n",__func__, __LINE__);
 		enable = 1;
 	}
+	mutex_unlock(&gf_dev->state_lock);
 }
 
 static void gf_spi_clk_enable(struct gf_device *gf_dev, u8 bonoff)
 {
-	static int count = 0;
 	gf_dev->spi = goodix_dev.spi;
 
 	gf_debug(DEBUG_LOG, "%s enter. line:%d. \n", __func__, __LINE__);
+	mutex_lock(&gf_dev->state_lock);
+	if (bonoff) {
+		if (gf_dev->clk_ref++ == 0) {
+			gf_debug(DEBUG_LOG, "%s line:%d enable spi clk\n", __func__, __LINE__);
 #ifdef CONFIG_MTK_CLKMGR
-        if (bonoff && (count == 0)) {
-                gf_debug(DEBUG_LOG, "%s, start to enable spi clk && count = %d.\n", __func__, count);
-                enable_clock(MT_CG_PERI_SPI0, "spi");
-                count = 1;
-        } else if ((count > 0) && (bonoff == 0)) {
-                gf_debug(DEBUG_LOG, "%s, start to disable spi clk&& count = %d.\n", __func__, count);
-                disable_clock(MT_CG_PERI_SPI0, "spi");
-                count = 0;
-    }
+			enable_clock(MT_CG_PERI_SPI0, "spi");
 #else
-
-
-	if (bonoff && (count == 0)) {
-		gf_debug(DEBUG_LOG, "%s line:%d enable spi clk\n", __func__, __LINE__);
-		mt_spi_enable_master_clk(gf_dev->spi);
-		count = 1;
-	} else if ((count > 0) && (bonoff == 0)) {
-		gf_debug(DEBUG_LOG, "%s line:%d disable spi clk\n", __func__, __LINE__);
-		mt_spi_disable_master_clk(gf_dev->spi);
-		count = 0;
-	} else {
-		gf_debug(DEBUG_LOG, "%s: clk already %s\n", __func__,
-				bonoff ? "enabled" : "disabled");
-	}
+			mt_spi_enable_master_clk(gf_dev->spi);
 #endif
+		}
+	} else if (gf_dev->clk_ref > 0) {
+		if (--gf_dev->clk_ref == 0) {
+			gf_debug(DEBUG_LOG, "%s line:%d disable spi clk\n", __func__, __LINE__);
+#ifdef CONFIG_MTK_CLKMGR
+			disable_clock(MT_CG_PERI_SPI0, "spi");
+#else
+			mt_spi_disable_master_clk(gf_dev->spi);
+#endif
+		}
+	} else {
+		gf_debug(ERR_LOG, "%s: unbalanced SPI clock disable ignored\n", __func__);
+	}
+	mutex_unlock(&gf_dev->state_lock);
 }
 
 static void gf_bypass_flash_gpio_cfg(void)
@@ -414,9 +412,11 @@ static void gf_hw_reset(struct gf_device *gf_dev, u8 delay)
 	}
 }
 
-static void gf_enable_irq(struct gf_device *gf_dev)
+static void __gf_enable_irq(struct gf_device *gf_dev)
 {
-	if (1 == gf_dev->irq_count) {
+	if (!gf_dev->irq) {
+		gf_debug(ERR_LOG, "%s, irq is not registered\n", __func__);
+	} else if (1 == gf_dev->irq_count) {
 		gf_debug(ERR_LOG, "%s, irq already enabled\n", __func__);
 	} else {
 		enable_irq(gf_dev->irq);
@@ -425,15 +425,31 @@ static void gf_enable_irq(struct gf_device *gf_dev)
 	}
 }
 
-static void gf_disable_irq(struct gf_device *gf_dev)
+static void __gf_disable_irq(struct gf_device *gf_dev)
 {
-	if (0 == gf_dev->irq_count) {
+	if (!gf_dev->irq) {
+		gf_debug(ERR_LOG, "%s, irq is not registered\n", __func__);
+	} else if (0 == gf_dev->irq_count) {
 		gf_debug(ERR_LOG, "%s, irq already disabled\n", __func__);
 	} else {
 		disable_irq(gf_dev->irq);
 		gf_dev->irq_count = 0;
 		gf_debug(DEBUG_LOG, "%s disable interrupt!\n", __func__);
 	}
+}
+
+static void gf_enable_irq(struct gf_device *gf_dev)
+{
+	mutex_lock(&gf_dev->state_lock);
+	__gf_enable_irq(gf_dev);
+	mutex_unlock(&gf_dev->state_lock);
+}
+
+static void gf_disable_irq(struct gf_device *gf_dev)
+{
+	mutex_lock(&gf_dev->state_lock);
+	__gf_disable_irq(gf_dev);
+	mutex_unlock(&gf_dev->state_lock);
 }
 
 
@@ -572,6 +588,7 @@ static int gf_fb_notifier_callback(struct notifier_block *self,
 	struct gf_device *gf_dev = NULL;
 	struct fb_event *evdata = data;
 	unsigned int blank;
+	unsigned long flags;
 	int retval = 0;
 	FUNC_ENTRY();
 
@@ -591,15 +608,20 @@ static int gf_fb_notifier_callback(struct notifier_block *self,
 
 		switch (blank) {
 		case DRM_BLANK_UNBLANK:
+			spin_lock_irqsave(&gf_dev->flag_lock, flags);
 			gf_dev->fb_black = 0;
+			gf_dev->wait_finger_down = false;
+			spin_unlock_irqrestore(&gf_dev->flag_lock, flags);
 			gf_debug(DEBUG_LOG, "[XMFP]: [%s] : lcd on notify\n",
 				 __func__);
 			gf_netlink_send(gf_dev, GF_NETLINK_SCREEN_ON);
 			break;
 
 		case DRM_BLANK_POWERDOWN:
+			spin_lock_irqsave(&gf_dev->flag_lock, flags);
 			gf_dev->fb_black = 1;
 			gf_dev->wait_finger_down = true;
+			spin_unlock_irqrestore(&gf_dev->flag_lock, flags);
 			gf_debug(DEBUG_LOG, "[XMFP]: [%s] : lcd off notify\n",
 				 __func__);
 			gf_netlink_send(gf_dev, GF_NETLINK_SCREEN_OFF);
@@ -706,16 +728,26 @@ static ssize_t gf_write(struct file *filp, const char __user *buf,
 static irqreturn_t gf_irq(int irq, void *handle)
 {
 	struct gf_device *gf_dev = (struct gf_device *)handle;
+	unsigned long flags;
+	bool wake_panel = false;
 	FUNC_ENTRY();
 
 	__pm_wakeup_event(&fp_wakesrc, WAKELOCK_HOLD_TIME);
 	gf_netlink_send(gf_dev, GF_NETLINK_IRQ);
 	gf_dev->sig_count++;
 
-        /*vdd by regultor,and not contrled by gpio. so don't need device_available*/
-        if ((gf_dev->wait_finger_down == true) && (gf_dev->fb_black == 1)) {
-		pr_info("[XMFP]: %s enter fingerdown & fb_black then schedule_work\n", __func__);
+	/* vdd is supplied by a regulator rather than a GPIO, so device_available
+	 * is not needed. Synchronize with the DRM notifier so rapid screen
+	 * off/on transitions cannot lose the fingerprint wake request.
+	 */
+	spin_lock_irqsave(&gf_dev->flag_lock, flags);
+	if ((gf_dev->wait_finger_down == true) && (gf_dev->fb_black == 1)) {
 		gf_dev->wait_finger_down = false;
+		wake_panel = true;
+	}
+	spin_unlock_irqrestore(&gf_dev->flag_lock, flags);
+	if (wake_panel) {
+		pr_info("[XMFP]: %s enter fingerdown & fb_black then schedule_work\n", __func__);
 		schedule_work(&fp_display_work);
 	}
 
@@ -736,6 +768,7 @@ static long gf_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 #endif
 #endif
 	int retval = 0;
+	unsigned long flags;
 	u8  buf    = 0;
 	u8 netlink_route = GF_NETLINK_ROUTE;
 	struct gf_ioc_chip_info info;
@@ -773,38 +806,44 @@ static long gf_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 			break;
 		}
 
+		mutex_lock(&gf_dev->state_lock);
 		if (gf_dev->system_status) {
+			mutex_unlock(&gf_dev->state_lock);
 			gf_debug(INFO_LOG, "%s: system re-started======\n", __func__);
 			break;
 		}
 		gf_irq_gpio_cfg(gf_dev);
 		retval = request_threaded_irq(gf_dev->irq, NULL, gf_irq,
 				IRQF_TRIGGER_RISING | IRQF_ONESHOT | IRQF_NO_SUSPEND, "goodix_fp_irq", gf_dev);
-		if (!retval)
+		if (!retval) {
 			gf_debug(INFO_LOG, "%s irq thread request success!\n", __func__);
-		else
-			gf_debug(ERR_LOG, "%s irq thread request failed, retval=%d\n", __func__, retval);
-
-		gf_dev->irq_count = 1;
-		enable_irq_wake(gf_dev->irq);
-		gf_disable_irq(gf_dev);
+			gf_dev->irq_count = 1;
+			enable_irq_wake(gf_dev->irq);
+			__gf_disable_irq(gf_dev);
 
 #if defined(CONFIG_HAS_EARLYSUSPEND)
-		gf_debug(INFO_LOG, "[%s] : register_early_suspend\n", __func__);
-		gf_dev->early_suspend.level = (EARLY_SUSPEND_LEVEL_DISABLE_FB - 1);
-		gf_dev->early_suspend.suspend = gf_early_suspend,
-		gf_dev->early_suspend.resume = gf_late_resume,
-		register_early_suspend(&gf_dev->early_suspend);
+			gf_debug(INFO_LOG, "[%s] : register_early_suspend\n", __func__);
+			gf_dev->early_suspend.level = (EARLY_SUSPEND_LEVEL_DISABLE_FB - 1);
+			gf_dev->early_suspend.suspend = gf_early_suspend,
+			gf_dev->early_suspend.resume = gf_late_resume,
+			register_early_suspend(&gf_dev->early_suspend);
 #else
-		/* register screen on/off callback */
-		gf_dev->notifier.notifier_call = gf_fb_notifier_callback;
-		drm_register_client(&gf_dev->notifier);
+			/* register screen on/off callback */
+			gf_dev->notifier.notifier_call = gf_fb_notifier_callback;
+			drm_register_client(&gf_dev->notifier);
 #endif
 
-		gf_dev->sig_count = 0;
-		gf_dev->system_status = 1;
-
-		gf_debug(INFO_LOG, "%s: gf init finished======\n", __func__);
+			spin_lock_irqsave(&gf_dev->flag_lock, flags);
+			gf_dev->fb_black = 0;
+			gf_dev->wait_finger_down = false;
+			spin_unlock_irqrestore(&gf_dev->flag_lock, flags);
+			gf_dev->sig_count = 0;
+			gf_dev->system_status = 1;
+			gf_debug(INFO_LOG, "%s: gf init finished======\n", __func__);
+		} else {
+			gf_debug(ERR_LOG, "%s irq thread request failed, retval=%d\n", __func__, retval);
+		}
+		mutex_unlock(&gf_dev->state_lock);
 		break;
 
 	case GF_IOC_CHIP_INFO:
@@ -821,7 +860,8 @@ static long gf_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 
 	case GF_IOC_EXIT:
 		gf_debug(INFO_LOG, "%s: GF_IOC_EXIT ======\n", __func__);
-		gf_disable_irq(gf_dev);
+		mutex_lock(&gf_dev->state_lock);
+		__gf_disable_irq(gf_dev);
 		if (gf_dev->irq) {
 			free_irq(gf_dev->irq, gf_dev);
 			gf_dev->irq_count = 0;
@@ -836,6 +876,7 @@ static long gf_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 #endif
 
 		gf_dev->system_status = 0;
+		mutex_unlock(&gf_dev->state_lock);
 		gf_debug(INFO_LOG, "%s: gf exit finished ======\n", __func__);
 		break;
 
@@ -2236,6 +2277,10 @@ static int __init gf_init(void)
 
 	FUNC_ENTRY();
 	pr_err("%s %d\n", __func__, __LINE__);
+
+	spin_lock_init(&goodix_dev.flag_lock);
+	mutex_init(&goodix_dev.state_lock);
+	goodix_dev.clk_ref = 0;
 
 	if (fpc1542_fp_exist) {
 		pr_err("%s FPC sensor has been detected, so exit Goodxi sensor detect.\n",__func__);

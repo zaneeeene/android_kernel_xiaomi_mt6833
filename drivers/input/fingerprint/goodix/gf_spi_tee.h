@@ -175,6 +175,9 @@ struct gf_device {
 	u8 *spi_buffer;  /* only used for SPI transfer internal */
 	struct mutex buf_lock;
 	struct mutex release_lock;
+	struct mutex state_lock;
+	spinlock_t flag_lock;
+	int clk_ref;
 	u8 buf_status;
 
 	/* for netlink use */
