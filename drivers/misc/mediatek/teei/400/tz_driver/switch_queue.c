@@ -48,6 +48,23 @@
 
 struct completion teei_switch_comp;
 
+/*
+ * Serialize task/notification-queue submission with the switch worker.
+ * Every task entry and its NQ entry must be visible as one unit before the
+ * worker sends N_INVOKE_T_NQ to the secure world.
+ */
+static DEFINE_MUTEX(teei_protocol_lock);
+
+void teei_lock_protocol(void)
+{
+	mutex_lock(&teei_protocol_lock);
+}
+
+void teei_unlock_protocol(void)
+{
+	mutex_unlock(&teei_protocol_lock);
+}
+
 #ifdef CONFIG_MICROTRUST_DYNAMIC_CORE
 static int last_cpu_id;
 #endif
@@ -161,13 +178,16 @@ static int handle_all_switch_task(void)
 	int retVal = 0;
 
 	while (1) {
+		teei_lock_protocol();
 		entry = teei_get_task_from_link();
+		teei_unlock_protocol();
 		if (entry == NULL)
 			return 0;
 
 		retVal = handle_one_switch_task(entry);
 		if (retVal != 0) {
 			IMSG_ERROR("Failed to handle the task %d\n", retVal);
+			vfree(entry);
 			return retVal;
 		}
 

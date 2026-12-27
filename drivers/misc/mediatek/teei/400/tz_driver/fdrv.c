@@ -60,8 +60,10 @@ int create_fdrv(struct teei_fdrv *fdrv)
 		return -ENOMEM;
 	}
 
+	teei_lock_protocol();
 	retVal = add_work_entry(SMC_CALL_TYPE, N_INVOKE_T_NQ, 0, 0, 0);
 	if (retVal != 0) {
+		teei_unlock_protocol();
 		IMSG_ERROR("TEEI: Failed to add_work_entry[%s]\n", __func__);
 		goto free_memory;
 	}
@@ -71,11 +73,13 @@ int create_fdrv(struct teei_fdrv *fdrv)
 				virt_to_phys((void *)temp_addr),
 				fdrv->buff_size, 0);
 	if (retVal != 0) {
+		teei_unlock_protocol();
 		IMSG_ERROR("TEEI: Failed to add one nq to n_t_buffer\n");
 		goto free_memory;
 	}
 
 	teei_notify_switch_fn();
+	teei_unlock_protocol();
 
 	down(&boot_sema);
 
@@ -112,8 +116,10 @@ int fdrv_notify(struct teei_fdrv *fdrv)
 
 	teei_cpus_read_lock();
 
+	teei_lock_protocol();
 	retVal = add_work_entry(SMC_CALL_TYPE, N_INVOKE_T_NQ, 0, 0, 0);
 	if (retVal != 0) {
+		teei_unlock_protocol();
 		IMSG_ERROR("TEEI: Failed to add_work_entry[%s]\n", __func__);
 		teei_cpus_read_unlock();
 		kfree(wait_completion);
@@ -125,6 +131,7 @@ int fdrv_notify(struct teei_fdrv *fdrv)
 				fdrv->buff_size, 0, 0);
 
 	if (retVal != 0) {
+		teei_unlock_protocol();
 		IMSG_ERROR("TEEI: Failed to add one nq to n_t_buffer\n");
 		teei_cpus_read_unlock();
 		kfree(wait_completion);
@@ -132,6 +139,7 @@ int fdrv_notify(struct teei_fdrv *fdrv)
 	}
 
 	teei_notify_switch_fn();
+	teei_unlock_protocol();
 
 	timeout = wait_for_completion_timeout(wait_completion,
 			msecs_to_jiffies(TEEI_CALL_TIMEOUT_MS));

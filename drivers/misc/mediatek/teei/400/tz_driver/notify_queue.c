@@ -70,9 +70,11 @@ static unsigned long create_notify_queue(unsigned long size)
 	switch_input_index = ((unsigned long)switch_input_index + 1) % 10000;
 
 	/* Call the smc_fast_call */
+	teei_lock_protocol();
 	retVal = add_work_entry(SMC_CALL_TYPE, N_INIT_T_FC_BUF,
 			virt_to_phys((void *)buff_addr), size, 0);
 	if (retVal != 0) {
+		teei_unlock_protocol();
 		IMSG_ERROR("[%s][%d] Failed to call the add_work_entry!\n",
 				__func__, __LINE__);
 		goto Destroy_buffer;
@@ -80,6 +82,7 @@ static unsigned long create_notify_queue(unsigned long size)
 	}
 
 	teei_notify_switch_fn();
+	teei_unlock_protocol();
 
 	down(&(boot_sema));
 

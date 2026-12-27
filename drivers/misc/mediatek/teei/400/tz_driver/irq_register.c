@@ -265,8 +265,10 @@ int teei_smc(unsigned long long smc_id, unsigned long long p1,
 	timeout = jiffies + msecs_to_jiffies(TEEI_SMC_SWITCH_TIMEOUT_MS);
 	smc_type = teei_secure_call(smc_id, p1, p2, p3);
 	while (1) {
+		cond_resched();
 		if (time_after(jiffies, timeout)) {
-			IMSG_ERROR("TEEI: SMC call 0x%llx timed out\n", smc_id);
+			IMSG_ERROR("TEEI: SMC call 0x%llx timed out (state=0x%llx)\n",
+					smc_id, smc_type);
 			return -ETIMEDOUT;
 		}
 

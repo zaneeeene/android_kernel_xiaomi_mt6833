@@ -75,8 +75,10 @@ static long register_shared_param_buf(struct service_handler *handler)
 		return -ENOMEM;
 	}
 
+	teei_lock_protocol();
 	retVal = add_work_entry(SMC_CALL_TYPE, N_INVOKE_T_NQ, 0, 0, 0);
 	if (retVal != 0) {
+		teei_unlock_protocol();
 		IMSG_ERROR("TEEI: Failed to add_work_entry[%s]\n", __func__);
 		goto free_memory;
 	}
@@ -86,11 +88,13 @@ static long register_shared_param_buf(struct service_handler *handler)
 				virt_to_phys((void *)(handler->param_buf)),
 				handler->size, 0);
 	if (retVal != 0) {
+		teei_unlock_protocol();
 		IMSG_ERROR("TEEI: Failed to add one nq to n_t_buffer\n");
 		goto free_memory;
 	}
 
 	teei_notify_switch_fn();
+	teei_unlock_protocol();
 
 	down(&boot_sema);
 
@@ -138,8 +142,10 @@ static int reetime_handle(struct NQ_entry *entry)
 		tv_usec = tv.tv_usec;
 	}
 
+	teei_lock_protocol();
 	retVal = add_work_entry(SMC_CALL_TYPE, N_INVOKE_T_NQ, 0, 0, 0);
 	if (retVal != 0) {
+		teei_unlock_protocol();
 		IMSG_ERROR("TEEI: Failed to add_work_entry[%s]\n", __func__);
 		return retVal;
 	}
@@ -151,6 +157,7 @@ static int reetime_handle(struct NQ_entry *entry)
 		IMSG_ERROR("TEEI: Failed to add_nq_entry[%s]\n", __func__);
 
 	teei_notify_switch_fn();
+	teei_unlock_protocol();
 
 	return retVal;
 }
@@ -211,8 +218,10 @@ static int vfs_handle(struct NQ_entry *entry)
 
 	vfs_thread_function((unsigned long)(vfs_handler.param_buf), 0, 0);
 
+	teei_lock_protocol();
 	retVal = add_work_entry(SMC_CALL_TYPE, N_INVOKE_T_NQ, 0, 0, 0);
 	if (retVal != 0) {
+		teei_unlock_protocol();
 		IMSG_ERROR("TEEI: Failed to add_work_entry[%s]\n", __func__);
 		return retVal;
 	}
@@ -223,6 +232,7 @@ static int vfs_handle(struct NQ_entry *entry)
 		IMSG_ERROR("TEEI: Failed to add_nq_entry[%s]\n", __func__);
 
 	teei_notify_switch_fn();
+	teei_unlock_protocol();
 
 	return retVal;
 }
@@ -247,13 +257,16 @@ static int handle_load_img_call(struct bdrv_work_struct *entry)
 
 	vfs_thread_function(boot_vfs_addr, 0, 0);
 
+	teei_lock_protocol();
 	retVal = add_work_entry(SMC_CALL_TYPE, N_ACK_T_LOAD_IMG, 0, 0, 0);
 	if (retVal != 0) {
+		teei_unlock_protocol();
 		IMSG_ERROR("TEEI: Failed to add N_ACK_T_LOAD_IMG!\n");
 		return retVal;
 	}
 
 	teei_notify_switch_fn();
+	teei_unlock_protocol();
 
 	return 0;
 }

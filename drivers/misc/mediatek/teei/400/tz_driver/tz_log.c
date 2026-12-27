@@ -381,8 +381,10 @@ int teei_change_log_status(unsigned long new_status)
 
 	init_completion(wait_completion);
 
+	teei_lock_protocol();
 	retVal = add_work_entry(SMC_CALL_TYPE, N_INVOKE_T_NQ, 0, 0, 0);
 	if (retVal != 0) {
+		teei_unlock_protocol();
 		IMSG_ERROR("TEEI: Failed to add_work_entry[%s]\n", __func__);
 		kfree(wait_completion);
 		teei_cpus_read_unlock();
@@ -393,6 +395,7 @@ int teei_change_log_status(unsigned long new_status)
 				(unsigned long long)(wait_completion),
 				new_status, 0, 0);
 	if (retVal != 0) {
+		teei_unlock_protocol();
 		IMSG_ERROR("TEEI: Failed to add one nq to n_t_buffer\n");
 		kfree(wait_completion);
 		teei_cpus_read_unlock();
@@ -400,6 +403,7 @@ int teei_change_log_status(unsigned long new_status)
 	}
 
 	teei_notify_switch_fn();
+	teei_unlock_protocol();
 
 	timeout = wait_for_completion_timeout(wait_completion,
 			msecs_to_jiffies(TEEI_CALL_TIMEOUT_MS));

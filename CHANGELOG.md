@@ -1,5 +1,17 @@
 # FrostKernel Changelog
 
+## TEEI serialization fix for stuck fingerprint / lock screen
+
+- Serialized Microtrust TEEI task and notification-queue submission with the
+  switch worker so a work entry can no longer reach `N_INVOKE_T_NQ` before
+  its paired queue entry exists. Concurrent fingerprint and keymaster calls
+  could previously leave the secure world wedged, breaking both fingerprint
+  unlock and lock-screen password authentication until reboot.
+- Extended the same locking to all TEEI work/NQ submitters, including the
+  backward-driver VFS/time responses, and made the SMC wait loop yield and
+  report its stalled state on timeout.
+- Added a CI source regression check covering every TEEI submission path.
+
 ## Fingerprint wakeup-source hardening
 
 - Backported the feasible Goodix fingerprint fix from

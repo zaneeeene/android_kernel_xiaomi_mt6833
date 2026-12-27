@@ -211,6 +211,14 @@ complete original XML structure.
   hard-reset the phone.
 - The TEE switch loop has a bounded timeout and returns an error instead of
   spinning forever when secure-world interrupts stop progressing.
+- TEEI task entries and their notification-queue entries are now submitted
+  under a shared protocol lock that the switch worker also takes before
+  popping a task. This closes the race where concurrent calls (for example
+  fingerprint and keymaster) could invoke `N_INVOKE_T_NQ` with a mismatched
+  queue and permanently wedge the secure world; the same lock covers boot,
+  log-config and backward-driver submissions. The SMC wait loop now calls
+  `cond_resched()` and logs the stalled state when its 30 second timeout
+  expires.
 - The Wi-Fi whole-chip reset path bounds its state waits and completion waits,
   so a stuck reset thread or firmware state cannot hang Wi-Fi enable/disable
   forever.

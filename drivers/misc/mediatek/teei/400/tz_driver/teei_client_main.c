@@ -396,10 +396,12 @@ static int nq_cpu_up_prep(unsigned int cpu)
 		IMSG_DEBUG("cpu up: prepare for changing %d to %d\n",
 			sched_cpu, cpu);
 
+		teei_lock_protocol();
 		retVal = add_work_entry(SWITCH_CORE_TYPE,
 				(unsigned long)sched_cpu, 0, 0, 0);
 
 		teei_notify_switch_fn();
+		teei_unlock_protocol();
 
 		down(&pm_sema);
 	}
@@ -416,9 +418,11 @@ static int nq_cpu_down_prep(unsigned int cpu)
 
 	if (cpu == sched_cpu) {
 		IMSG_PRINTK("cpu down prepare for %d.\n", cpu);
+		teei_lock_protocol();
 		retVal = add_work_entry(SWITCH_CORE_TYPE, (unsigned long)cpu,
 						0, 0, 0);
 		teei_notify_switch_fn();
+		teei_unlock_protocol();
 		down(&pm_sema);
 	} else if (is_prefer_core(cpu))
 		IMSG_DEBUG("cpu down prepare for prefer %d.\n", cpu);
@@ -426,9 +430,11 @@ static int nq_cpu_down_prep(unsigned int cpu)
 			&& is_prefer_core_onlined()) {
 		IMSG_PRINTK("cpu down prepare for changing %d %d.\n",
 							sched_cpu, cpu);
+		teei_lock_protocol();
 		retVal = add_work_entry(SWITCH_CORE_TYPE,
 				(unsigned long)sched_cpu, 0, 0, 0);
 		teei_notify_switch_fn();
+		teei_unlock_protocol();
 		down(&pm_sema);
 	}
 	return retVal;
@@ -440,21 +446,27 @@ int t_os_load_image(void)
 {
 	int retVal = 0;
 
+	teei_lock_protocol();
 	retVal = add_work_entry(SMC_CALL_TYPE, N_INVOKE_T_NQ, 0, 0, 0);
 	if (retVal != 0) {
+		teei_unlock_protocol();
 		IMSG_ERROR("[%s][%d] Failed to call the add_work_entry!\n",
 				__func__, __LINE__);
+		return retVal;
 	}
 
 	retVal = add_nq_entry(TEEI_LOAD_TEE, 0,
 				(unsigned long long)(&boot_sema),
 				 0, 0, 0);
 	if (retVal != 0) {
+		teei_unlock_protocol();
 		IMSG_ERROR("[%s][%d] Failed to call the add_nq_entry!\n",
 				__func__, __LINE__);
+		return retVal;
 	}
 
 	teei_notify_switch_fn();
+	teei_unlock_protocol();
 
 	down(&boot_sema);
 
@@ -467,16 +479,18 @@ static void boot_stage1(unsigned long vfs_addr, unsigned long tlog_addr)
 
 	switch_input_index = ((unsigned long)switch_input_index  + 1) % 10000;
 
+	teei_lock_protocol();
 	retVal = add_work_entry(SMC_CALL_TYPE, N_INIT_T_BOOT_STAGE1,
 					vfs_addr, tlog_addr, 0);
 	if (retVal != 0) {
+		teei_unlock_protocol();
 		IMSG_ERROR("[%s][%d] TEEI: Failed to call add_work_entry!\n",
 				__func__, __LINE__);
 		return;
 	}
 
 	teei_notify_switch_fn();
-
+	teei_unlock_protocol();
 	down(&(boot_sema));
 }
 
