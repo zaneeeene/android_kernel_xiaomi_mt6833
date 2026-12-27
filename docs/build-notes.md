@@ -80,6 +80,21 @@ updates the DRM/fingerprint wake flags under a spinlock. Screen-on also clears
 any stale finger-down wait state. CI checks these guards with
 `scripts/ci/test-goodix-fp.py`.
 
+## Fingerprint wakeup-source failure handling
+
+From `Danda420/kernel_xiaomi_sm8250`, the applicable fingerprint fix was the
+Goodix wakeup-source failure handling. The MT6833 Goodix driver used a static
+wakeup source and ignored registration failure, so an IRQ could pass a bad
+pointer to `__pm_wakeup_event()`. It now registers a pointer, fails probe
+cleanly with full resource unwinding if allocation fails, checks the pointer in
+the IRQ handler, and unregisters/clears it on removal.
+
+The FPC1542 driver received the same pointer guard, probe failure check,
+sysfs-failure cleanup and removal clearing. Danda's capacitive-key reporting
+patch was not needed because this tree's Goodix driver exposes no
+`GF_IOC_INPUT_KEY_EVENT` userspace key injection path, and the SoC-specific
+regulator change for a different PMIC is not applicable to MT6833.
+
 ## Wi-Fi statistics panic: WifiFix1
 
 The port booted after the descriptor fix but panicked during setup while an Oplus

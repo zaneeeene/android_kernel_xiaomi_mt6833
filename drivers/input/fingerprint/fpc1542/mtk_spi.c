@@ -338,7 +338,7 @@ static irqreturn_t fpc_irq_handler(int irq, void *handle)
 	** since this is interrupt context (other thread...) */
 	smp_rmb();
 	mutex_lock(&fpc->lock);
-	if (fpc->wakeup_enabled) {
+	if (fpc->wakeup_enabled && fpc->ttw_wl != NULL) {
 		__pm_wakeup_event(fpc->ttw_wl, FPC_TTW_HOLD_TIME);
 	}
 	mutex_unlock(&fpc->lock);
@@ -504,10 +504,17 @@ static int mtk6797_probe(struct spi_device *spidev)
 
 	/* Request that the interrupt should be wakeable */
 	fpc->ttw_wl = wakeup_source_register(dev, "fpc_ttw_wl");
+	if (fpc->ttw_wl == NULL) {
+		dev_err(dev, "could not create wakeup source\n");
+		rc = -ENOMEM;
+		goto exit;
+	}
 
 	rc = sysfs_create_group(&dev->kobj, &fpc_attribute_group);
 	if (rc) {
 		dev_err(dev, "could not create sysfs\n");
+		wakeup_source_unregister(fpc->ttw_wl);
+		fpc->ttw_wl = NULL;
 		goto exit;
 	}
 
@@ -534,6 +541,7 @@ static int mtk6797_remove(struct spi_device *spidev)
 
 	sysfs_remove_group(&spidev->dev.kobj, &fpc_attribute_group);
 	wakeup_source_unregister(fpc->ttw_wl);
+	fpc->ttw_wl = NULL;
 	dev_info(&spidev->dev, "%s\n", __func__);
 
 	return 0;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Source-level regression checks for the Goodix fingerprint concurrency fix."""
+"""Source-level regression checks for Goodix/FPC fingerprint safety fixes."""
 from pathlib import Path
 import re
 import sys
@@ -45,4 +45,30 @@ init_body = function_body(c, 'gf_init')
 for init in ('spin_lock_init(&goodix_dev.flag_lock);',
              'mutex_init(&goodix_dev.state_lock);'):
     assert init in init_body, f'missing lock initialization: {init}'
-print('Goodix fingerprint concurrency regression passed')
+assert 'static struct wakeup_source *fp_wakesrc;' in c, \
+    'Goodix wakeup source should be a checked pointer'
+assert 'if (fp_wakesrc != NULL)' in irq_body, \
+    'Goodix IRQ must guard against a missing wakeup source'
+probe_body = function_body(c, 'gf_probe')
+assert 'wakeup_source_register(&pdev->dev, "fp_wakesrc")' in probe_body and \
+       'if (fp_wakesrc == NULL)' in probe_body, \
+    'Goodix probe must check wakeup_source_register failure'
+remove_body = function_body(c, 'gf_remove')
+assert 'wakeup_source_unregister(fp_wakesrc);' in remove_body and \
+       'fp_wakesrc = NULL;' in remove_body, \
+    'Goodix remove must unregister and clear the wakeup source'
+
+fpc = (root / 'drivers/input/fingerprint/fpc1542/mtk_spi.c').read_text()
+fpc_irq = function_body(fpc, 'fpc_irq_handler')
+assert 'fpc->ttw_wl != NULL' in fpc_irq, \
+    'FPC IRQ must guard against a missing wakeup source'
+fpc_probe = function_body(fpc, 'mtk6797_probe')
+assert 'if (fpc->ttw_wl == NULL)' in fpc_probe, \
+    'FPC probe must check wakeup_source_register failure'
+assert 'wakeup_source_unregister(fpc->ttw_wl);' in fpc_probe, \
+    'FPC probe must release the wakeup source when sysfs setup fails'
+fpc_remove = function_body(fpc, 'mtk6797_remove')
+assert 'wakeup_source_unregister(fpc->ttw_wl);' in fpc_remove and \
+       'fpc->ttw_wl = NULL;' in fpc_remove, \
+    'FPC remove must unregister and clear the wakeup source'
+print('Goodix/FPC fingerprint safety regression passed')

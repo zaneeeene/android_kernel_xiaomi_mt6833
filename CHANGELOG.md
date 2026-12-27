@@ -1,5 +1,14 @@
 # FrostKernel Changelog
 
+## Fingerprint wakeup-source hardening
+
+- Backported the feasible Goodix fingerprint fix from
+  `Danda420/kernel_xiaomi_sm8250`: treat the Goodix wakeup source as a
+  checked pointer, handle registration failure in probe, guard IRQ wakeup
+  calls, and unregister/clear it on remove.
+- Applied the same wakeup-source lifecycle checks to the FPC1542 driver,
+  including cleanup when sysfs setup fails.
+
 ## Fingerprint stability update
 
 - Fixed Goodix fingerprint stalls after rapid lock/unlock cycles by serializing

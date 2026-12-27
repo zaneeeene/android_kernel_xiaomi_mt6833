@@ -111,7 +111,7 @@ struct TEEC_UUID uuid_ta_gf = { 0x8888c03f, 0xc30c, 0x4dd0,
 static LIST_HEAD(device_list);
 static DEFINE_MUTEX(device_list_lock);
 
-static struct wakeup_source fp_wakesrc;
+static struct wakeup_source *fp_wakesrc;
 static struct work_struct fp_display_work;
 
 static unsigned int bufsiz = (25 * 1024);
@@ -732,7 +732,8 @@ static irqreturn_t gf_irq(int irq, void *handle)
 	bool wake_panel = false;
 	FUNC_ENTRY();
 
-	__pm_wakeup_event(&fp_wakesrc, WAKELOCK_HOLD_TIME);
+	if (fp_wakesrc != NULL)
+		__pm_wakeup_event(fp_wakesrc, WAKELOCK_HOLD_TIME);
 	gf_netlink_send(gf_dev, GF_NETLINK_IRQ);
 	gf_dev->sig_count++;
 
@@ -2090,7 +2091,17 @@ static int gf_probe(struct platform_device  *pdev)
 		goto err_input;
 	}
 
-	wakeup_source_init(&fp_wakesrc, "fp_wakesrc");
+	fp_wakesrc = wakeup_source_register(&pdev->dev, "fp_wakesrc");
+	if (fp_wakesrc == NULL) {
+		gf_debug(ERR_LOG, "%s, Failed to create wakeup source.\n", __func__);
+		status = -ENOMEM;
+		gf_netlink_destroy(gf_dev);
+		mutex_lock(&gf_dev->release_lock);
+		input_unregister_device(gf_dev->input);
+		gf_dev->input = NULL;
+		mutex_unlock(&gf_dev->release_lock);
+		goto err_input;
+	}
 
 	gf_dev->probe_finish = 1;
 	gf_dev->is_sleep_mode = 0;
@@ -2164,7 +2175,8 @@ static int gf_remove(struct platform_device *pdev)
 
 	FUNC_ENTRY();
 
-	wakeup_source_trash(&fp_wakesrc);
+	wakeup_source_unregister(fp_wakesrc);
+	fp_wakesrc = NULL;
 	/* make sure ops on existing fds can abort cleanly */
 	if (gf_dev->irq) {
 		free_irq(gf_dev->irq, gf_dev);
