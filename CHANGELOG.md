@@ -1,5 +1,17 @@
 # FrostKernel Changelog
 
+## Fix TEEI interrupted-SMC boot hang
+
+- Correct the `SMC_CALL_INTERRUPTED_IRQ (0x54)` path: after draining the
+  pending TEEI IRQ with `ut_smc_handler()`, always resume the interrupted
+  secure call with `NT_SCHED_T` instead of returning success or `-EIO` when
+  the handler reports `TEEI_WORK_DONE`. Treating the interrupted call as
+  complete left `boot_stage1()`/`t_os_load_image()` blocked on `boot_sema`,
+  hanging Android and recovery at the boot logo/TWRP splash. The loop remains
+  bounded by the existing 30 second timeout.
+- Extended the TEEI CI regression check to require that interrupted SMCs are
+  resumed rather than completed or dropped.
+
 ## TEEI interrupted-SMC recovery fix
 
 - Fixed the remaining TEEI wedge on `SMC_CALL_INTERRUPTED_IRQ (0x54)`: the

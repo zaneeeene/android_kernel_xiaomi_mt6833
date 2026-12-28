@@ -277,21 +277,26 @@ int teei_smc(unsigned long long smc_id, unsigned long long p1,
 			 * A pending TEEI IRQ interrupts the secure call and makes
 			 * it return 0x54. Drain that IRQ; retrying NT_SCHED_T
 			 * without polling N_GET_NON_IRQ_NUM spins forever.
+			 *
+			 * The original call was interrupted, not completed:
+			 * WORK_DONE only means the pending IRQ was handled (for
+			 * example LOAD_IMG_IRQ was queued for the backward
+			 * thread). Always resume the interrupted call with
+			 * NT_SCHED_T instead of reporting success or dropping
+			 * the task, otherwise boot_stage1()/t_os_load_image()
+			 * wait forever on boot_sema. The loop is still bounded
+			 * by the timeout above.
 			 */
 			retVal = ut_smc_handler();
-			if (retVal == TEEI_BACK_SW) {
-				smc_type = teei_secure_call(
-						NT_SCHED_T, 0, 0, 0);
-				continue;
-			} else if (retVal == TEEI_WORK_DONE) {
-				retVal = 0;
-				break;
+			if (retVal != TEEI_BACK_SW && retVal != TEEI_WORK_DONE) {
+				IMSG_ERROR("ut_smc_handler return %d after interrupted SMC!\n",
+						retVal);
+				msleep(20);
 			}
 
-			IMSG_ERROR("ut_smc_handler return %d after interrupted SMC!\n",
-					retVal);
-			retVal = -EIO;
-			break;
+			smc_type = teei_secure_call(
+					NT_SCHED_T, 0, 0, 0);
+			continue;
 		} else {
 			retVal = ut_smc_handler();
 			if (retVal == TEEI_BACK_SW) {

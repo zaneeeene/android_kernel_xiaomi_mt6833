@@ -81,8 +81,21 @@ assert 'state=0x%llx' in smc, \
     'TEEI SMC timeout should report the stalled state'
 irq_branch = smc.find('smc_type == SMC_CALL_INTERRUPTED_IRQ')
 drain = smc.find('retVal = ut_smc_handler();', irq_branch)
-sched = smc.find('teei_secure_call(', irq_branch)
-assert 0 <= irq_branch < drain and (sched < 0 or drain < sched), \
+sched = smc.find('smc_type = teei_secure_call(', drain)
+assert 0 <= irq_branch < drain < sched, \
     '0x54 SMC interruptions must drain the pending TEEI IRQ with ut_smc_handler()'
+branch_end = smc.find('} else {', irq_branch)
+assert branch_end > sched, \
+    'interrupted-SMC branch must resume the call with NT_SCHED_T'
+resume = smc[drain:branch_end]
+assert 'break;' not in resume and 'retVal = 0;' not in resume, \
+    'an interrupted SMC must be resumed, not reported as completed'
+assert 'smc_type = teei_secure_call(' in resume and \
+       'NT_SCHED_T' in resume[resume.find('smc_type = teei_secure_call('):], \
+    'interrupted-SMC branch must resume with NT_SCHED_T'
+assert 'continue;' in resume, \
+    'interrupted-SMC branch must continue the switch loop'
+assert 'retVal = -EIO;' not in resume, \
+    'interrupted SMC must not drop the task on TEEI_WORK_DONE'
 
 print('TEEI protocol serialization regression passed')

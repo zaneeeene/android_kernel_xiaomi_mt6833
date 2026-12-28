@@ -212,10 +212,13 @@ complete original XML structure.
 - The TEE switch loop has a bounded timeout and returns an error instead of
   spinning forever when secure-world interrupts stop progressing.
 - The TEEI `SMC_CALL_INTERRUPTED_IRQ (0x54)` path now calls
-  `ut_smc_handler()` to drain the pending TEEI IRQ before retrying. Retrying
-  `NT_SCHED_T` alone left the secure side permanently returning `0x54`, which
-  matched the on-device `state=0x54` spin of the TEE switch thread after a
-  fingerprint wake from suspend.
+  `ut_smc_handler()` to drain the pending TEEI IRQ and then always resumes the
+  interrupted secure call with `NT_SCHED_T`. Retrying `NT_SCHED_T` alone left
+  the secure side permanently returning `0x54`, which matched the on-device
+  `state=0x54` spin of the TEE switch thread after a fingerprint wake from
+  suspend. Returning success or `-EIO` after a `TEEI_WORK_DONE` drain instead
+  abandoned the interrupted call and left boot waiters blocked on `boot_sema`,
+  hanging both Android and recovery at the boot logo/TWRP splash.
 - TEEI task entries and their notification-queue entries are now submitted
   under a shared protocol lock that the switch worker also takes before
   popping a task. This closes the race where concurrent calls (for example
