@@ -272,9 +272,27 @@ int teei_smc(unsigned long long smc_id, unsigned long long p1,
 			return -ETIMEDOUT;
 		}
 
-		if (smc_type == SMC_CALL_INTERRUPTED_IRQ)
-			smc_type = teei_secure_call(NT_SCHED_T, 0, 0, 0);
-		else {
+		if (smc_type == SMC_CALL_INTERRUPTED_IRQ) {
+			/*
+			 * A pending TEEI IRQ interrupts the secure call and makes
+			 * it return 0x54. Drain that IRQ; retrying NT_SCHED_T
+			 * without polling N_GET_NON_IRQ_NUM spins forever.
+			 */
+			retVal = ut_smc_handler();
+			if (retVal == TEEI_BACK_SW) {
+				smc_type = teei_secure_call(
+						NT_SCHED_T, 0, 0, 0);
+				continue;
+			} else if (retVal == TEEI_WORK_DONE) {
+				retVal = 0;
+				break;
+			}
+
+			IMSG_ERROR("ut_smc_handler return %d after interrupted SMC!\n",
+					retVal);
+			retVal = -EIO;
+			break;
+		} else {
 			retVal = ut_smc_handler();
 			if (retVal == TEEI_BACK_SW) {
 				smc_type = teei_secure_call(

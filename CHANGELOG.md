@@ -1,5 +1,16 @@
 # FrostKernel Changelog
 
+## TEEI interrupted-SMC recovery fix
+
+- Fixed the remaining TEEI wedge on `SMC_CALL_INTERRUPTED_IRQ (0x54)`: the
+  driver now drains the pending TEEI IRQ through `ut_smc_handler()` instead of
+  retrying `NT_SCHED_T` forever while the secure side keeps reporting the same
+  pending interrupt.
+- On-device recovery logs showed the TEE switch thread spinning at 100% CPU
+  with `SMC call 0x35000002 timed out (state=0x54)` after a fingerprint IRQ
+  woke the device from suspend, breaking fingerprint and keymaster until
+  reboot. The 0x54 path is now covered by the TEEI CI regression test.
+
 ## TEEI serialization fix for stuck fingerprint / lock screen
 
 - Serialized Microtrust TEEI task and notification-queue submission with the

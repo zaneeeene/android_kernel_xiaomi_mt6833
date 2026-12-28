@@ -79,5 +79,10 @@ assert 'cond_resched();' in smc, \
     'TEEI SMC wait loop must yield while waiting for the secure world'
 assert 'state=0x%llx' in smc, \
     'TEEI SMC timeout should report the stalled state'
+irq_branch = smc.find('smc_type == SMC_CALL_INTERRUPTED_IRQ')
+drain = smc.find('retVal = ut_smc_handler();', irq_branch)
+sched = smc.find('teei_secure_call(', irq_branch)
+assert 0 <= irq_branch < drain and (sched < 0 or drain < sched), \
+    '0x54 SMC interruptions must drain the pending TEEI IRQ with ut_smc_handler()'
 
 print('TEEI protocol serialization regression passed')

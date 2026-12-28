@@ -211,6 +211,11 @@ complete original XML structure.
   hard-reset the phone.
 - The TEE switch loop has a bounded timeout and returns an error instead of
   spinning forever when secure-world interrupts stop progressing.
+- The TEEI `SMC_CALL_INTERRUPTED_IRQ (0x54)` path now calls
+  `ut_smc_handler()` to drain the pending TEEI IRQ before retrying. Retrying
+  `NT_SCHED_T` alone left the secure side permanently returning `0x54`, which
+  matched the on-device `state=0x54` spin of the TEE switch thread after a
+  fingerprint wake from suspend.
 - TEEI task entries and their notification-queue entries are now submitted
   under a shared protocol lock that the switch worker also takes before
   popping a task. This closes the race where concurrent calls (for example
