@@ -211,6 +211,11 @@ complete original XML structure.
   hard-reset the phone.
 - The TEE switch loop has a bounded timeout and returns an error instead of
   spinning forever when secure-world interrupts stop progressing.
+- The interrupted-SMC drain runs only once per call; later `0x54` rounds just
+  resume the secure side with `NT_SCHED_T`. Polling, sleeping 20 ms and logging
+  on every round cost ~30 ms per round and delayed fingerprint unlock by at
+  least 5 seconds, which was visible as thousands of repeated
+  `Can NOT get entry from t_nt_buffer!` lines in dmesg.
 - The TEEI `SMC_CALL_INTERRUPTED_IRQ (0x54)` path now calls
   `ut_smc_handler()` to drain the pending TEEI IRQ and then always resumes the
   interrupted secure call with `NT_SCHED_T`. Retrying `NT_SCHED_T` alone left

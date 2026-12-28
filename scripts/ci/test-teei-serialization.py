@@ -97,5 +97,9 @@ assert 'continue;' in resume, \
     'interrupted-SMC branch must continue the switch loop'
 assert 'retVal = -EIO;' not in resume, \
     'interrupted SMC must not drop the task on TEEI_WORK_DONE'
+assert 'if (!irq_drained) {' in smc[irq_branch:branch_end], \
+    'interrupted SMC must drain the pending IRQ only once per call'
+assert 'msleep(' not in smc, \
+    'interrupted-SMC rounds must not sleep; it delays unlock by seconds'
 
 print('TEEI protocol serialization regression passed')

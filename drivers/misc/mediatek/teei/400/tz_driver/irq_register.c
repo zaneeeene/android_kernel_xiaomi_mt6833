@@ -261,6 +261,7 @@ int teei_smc(unsigned long long smc_id, unsigned long long p1,
 	unsigned long long smc_type = 2;
 	unsigned long timeout;
 	int retVal = 0;
+	int irq_drained = 0;
 
 	timeout = jiffies + msecs_to_jiffies(TEEI_SMC_SWITCH_TIMEOUT_MS);
 	smc_type = teei_secure_call(smc_id, p1, p2, p3);
@@ -287,11 +288,24 @@ int teei_smc(unsigned long long smc_id, unsigned long long p1,
 			 * wait forever on boot_sema. The loop is still bounded
 			 * by the timeout above.
 			 */
-			retVal = ut_smc_handler();
-			if (retVal != TEEI_BACK_SW && retVal != TEEI_WORK_DONE) {
-				IMSG_ERROR("ut_smc_handler return %d after interrupted SMC!\n",
-						retVal);
-				msleep(20);
+			/*
+			 * Drain only once per call. Secure may return 0x54 for
+			 * many scheduling rounds after the pending entry has
+			 * been consumed; polling again only finds no entry,
+			 * and sleeping/logging on every round made each round
+			 * cost ~30ms, delaying the caller behind this switch
+			 * task by seconds. Plain NT_SCHED_T rounds below let
+			 * the secure side finish and report its final IRQ to
+			 * the poll in the else branch.
+			 */
+			if (!irq_drained) {
+				irq_drained = 1;
+				retVal = ut_smc_handler();
+				if (retVal != TEEI_BACK_SW &&
+				    retVal != TEEI_WORK_DONE) {
+					IMSG_ERROR("ut_smc_handler return %d after interrupted SMC!\n",
+							retVal);
+				}
 			}
 
 			smc_type = teei_secure_call(

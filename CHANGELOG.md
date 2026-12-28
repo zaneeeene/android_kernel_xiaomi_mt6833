@@ -1,5 +1,14 @@
 # FrostKernel Changelog
 
+## Fix TEEI unlock delay after interrupted SMCs
+
+- Drain the pending TEEI IRQ only once per interrupted SMC instead of polling
+  on every `NT_SCHED_T` round. Repeated polling found no entry, slept 20 ms
+  and logged two errors per round (~30 ms per round, thousands of times), so
+  the next fingerprint/keymaster call queued behind the switch thread and
+  unlock took at least 5 seconds. Later rounds now resume with plain
+  `NT_SCHED_T` calls until the secure side reports completion.
+
 ## Fix TEEI interrupted-SMC boot hang
 
 - Correct the `SMC_CALL_INTERRUPTED_IRQ (0x54)` path: after draining the
