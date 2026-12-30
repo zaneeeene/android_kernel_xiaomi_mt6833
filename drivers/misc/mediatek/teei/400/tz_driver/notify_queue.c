@@ -206,11 +206,12 @@ struct NQ_entry *get_nq_entry(void)
 
 	temp_head = (struct NQ_head *)t_nt_buffer;
 
-	put = temp_head->put_index;
+	put = READ_ONCE(temp_head->put_index);
+	smp_rmb();
 
 	/* mutex_lock(&(g_nq_stat.nq_stat_mutex)); */
 
-	get = g_nq_stat.get;
+	get = READ_ONCE(g_nq_stat.get);
 
 	if (put != get) {
 		temp_entry = (struct NQ_entry *)(t_nt_buffer + NQ_BLOCK_SIZE

@@ -1,5 +1,20 @@
 # FrostKernel Changelog
 
+## Fix TEEI TA panic after fingerprint wake from suspend
+
+- On `SMC_CALL_INTERRUPTED_IRQ (0x54)`, follow the normal TEEI protocol again:
+  resume with `NT_SCHED_T` rounds and only poll `ut_smc_handler()` after the
+  interrupt has stalled for 1 second without progress. Polling on the first
+  scheduling round during every wake call made `N_GET_NON_IRQ_NUM` return an
+  empty `SWITCH_IRQ` while the response was not ready, correlated with the
+  fingerprint and gatekeeper TAs panicking (`TEEC_ERROR_TARGET_DEAD`,
+  `ffff3024`) and leaving passcode/fingerprint unlock permanently broken.
+- Keep the shared command buffer allocated when a TEE call times out, instead
+  of freeing memory still referenced by the pending request queue entry, and
+  add a read barrier before consuming response queue entries.
+- Extended the TEEI CI regression check to cover the delayed drain and
+  timeout-buffer lifetime rules.
+
 ## Fix TEEI unlock delay after interrupted SMCs
 
 - Drain the pending TEEI IRQ only once per interrupted SMC instead of polling

@@ -211,6 +211,16 @@ complete original XML structure.
   hard-reset the phone.
 - The TEE switch loop has a bounded timeout and returns an error instead of
   spinning forever when secure-world interrupts stop progressing.
+- Interrupted SMCs now resume with plain `NT_SCHED_T` rounds first and only
+  poll `ut_smc_handler()` when `0x54` has stalled for 1 second. Polling on every
+  wake call while the response was not yet written could return an empty
+  `SWITCH_IRQ` and was followed by fingerprint/gatekeeper TA panics
+  (`TEEC_ERROR_TARGET_DEAD`, `ffff3024`). The delayed drain keeps normal wake
+  behaviour stock-like while still recovering a permanently stuck secure call.
+- Timed-out TEE calls now keep their shared command buffer alive because the
+  pending notification-queue entry still references it; freeing it could let
+  a later secure-side request read reused memory and panic a TA. The response
+  queue also uses `READ_ONCE`/`smp_rmb()` before consuming entries.
 - The interrupted-SMC drain runs only once per call; later `0x54` rounds just
   resume the secure side with `NT_SCHED_T`. Polling, sleeping 20 ms and logging
   on every round cost ~30 ms per round and delayed fingerprint unlock by at

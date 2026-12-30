@@ -104,6 +104,7 @@ static void soter_release(struct tee_context *ctx)
 	phys_addr_t parg;
 	struct soter_session *sess;
 	struct soter_session *sess_tmp;
+	bool leak_shm = false;
 
 	if (!ctxdata)
 		return;
@@ -128,13 +129,17 @@ static void soter_release(struct tee_context *ctx)
 			memset(arg, 0, sizeof(*arg));
 			arg->cmd = OPTEE_MSG_CMD_CLOSE_SESSION;
 			arg->session = sess->session_id;
-			soter_do_call_with_arg(ctx, parg);
+			if (soter_do_call_with_arg(ctx, parg) == -ETIMEDOUT) {
+				leak_shm = true;
+				kfree(sess);
+				break;
+			}
 		}
 		kfree(sess);
 	}
 	kfree(ctxdata);
 
-	if (!IS_ERR(shm))
+	if (!IS_ERR(shm) && !leak_shm)
 		isee_shm_free(shm);
 
 	ctx->data = NULL;

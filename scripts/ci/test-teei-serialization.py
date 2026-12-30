@@ -80,26 +80,50 @@ assert 'cond_resched();' in smc, \
 assert 'state=0x%llx' in smc, \
     'TEEI SMC timeout should report the stalled state'
 irq_branch = smc.find('smc_type == SMC_CALL_INTERRUPTED_IRQ')
-drain = smc.find('retVal = ut_smc_handler();', irq_branch)
-sched = smc.find('smc_type = teei_secure_call(', drain)
-assert 0 <= irq_branch < drain < sched, \
-    '0x54 SMC interruptions must drain the pending TEEI IRQ with ut_smc_handler()'
 branch_end = smc.find('} else {', irq_branch)
-assert branch_end > sched, \
-    'interrupted-SMC branch must resume the call with NT_SCHED_T'
-resume = smc[drain:branch_end]
+assert 0 <= irq_branch < branch_end, 'missing interrupted-SMC branch'
+resume = smc[irq_branch:branch_end]
+drain = resume.find('retVal = ut_smc_handler();')
+sched = resume.find('smc_type = teei_secure_call(', drain)
+assert 0 <= drain < sched, \
+    '0x54 SMC interruptions must drain the pending TEEI IRQ with ut_smc_handler()'
+assert 'if (time_after_eq(jiffies, irq_drain_at)) {' in resume[:drain], \
+    'interrupted-SMC IRQ drain must be delayed so normal NT_SCHED_T rounds run first'
+assert 'TEEI_SMC_IRQ_DRAIN_DELAY_MS' in resume, \
+    'interrupted-SMC IRQ drain delay is not configured'
 assert 'break;' not in resume and 'retVal = 0;' not in resume, \
     'an interrupted SMC must be resumed, not reported as completed'
-assert 'smc_type = teei_secure_call(' in resume and \
-       'NT_SCHED_T' in resume[resume.find('smc_type = teei_secure_call('):], \
+assert 'NT_SCHED_T' in resume[sched:], \
     'interrupted-SMC branch must resume with NT_SCHED_T'
 assert 'continue;' in resume, \
     'interrupted-SMC branch must continue the switch loop'
 assert 'retVal = -EIO;' not in resume, \
     'interrupted SMC must not drop the task on TEEI_WORK_DONE'
-assert 'if (!irq_drained) {' in smc[irq_branch:branch_end], \
-    'interrupted SMC must drain the pending IRQ only once per call'
 assert 'msleep(' not in smc, \
     'interrupted-SMC rounds must not sleep; it delays unlock by seconds'
+
+soter_dir = drv.parent / 'tee/soter'
+call_c = (soter_dir / 'call.c').read_text()
+core_c = (soter_dir / 'core.c').read_text()
+for name in ('soter_open_session', 'soter_invoke_func'):
+    body = function_body(call_c, name)
+    assert 'bool leak_shm = false;' in body and \
+           'if (!leak_shm)' in body and \
+           'call_rc == -ETIMEDOUT' in body, \
+        f'{name} frees shared memory still referenced by a timed-out TEE request'
+close = function_body(call_c, 'soter_close_session')
+assert 'soter_do_call_with_arg(ctx, msg_parg) != -ETIMEDOUT' in close, \
+    'soter_close_session must keep shared memory after a timeout'
+release = function_body(core_c, 'soter_release')
+assert 'bool leak_shm = false;' in release and \
+       'soter_do_call_with_arg(ctx, parg) == -ETIMEDOUT' in release and \
+       '!IS_ERR(shm) && !leak_shm' in release, \
+    'soter_release must keep shared memory after a close-session timeout'
+
+nq = (drv / 'notify_queue.c').read_text()
+get_nq = function_body(nq, 'get_nq_entry')
+assert 'READ_ONCE(temp_head->put_index)' in get_nq and \
+       'smp_rmb();' in get_nq, \
+    'response queue must order put_index before reading the entry'
 
 print('TEEI protocol serialization regression passed')

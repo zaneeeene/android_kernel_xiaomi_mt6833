@@ -233,6 +233,8 @@ int soter_open_session(struct tee_context *ctx,
 {
 	struct soter_context_data *ctxdata = ctx->data;
 	int rc;
+	int call_rc;
+	bool leak_shm = false;
 	struct tee_shm *shm;
 	struct optee_msg_arg *msg_arg;
 	phys_addr_t msg_parg;
@@ -271,9 +273,12 @@ int soter_open_session(struct tee_context *ctx,
 		goto out;
 	}
 
-	if (soter_do_call_with_arg(ctx, msg_parg)) {
+	call_rc = soter_do_call_with_arg(ctx, msg_parg);
+	if (call_rc) {
 		msg_arg->ret = TEEC_ERROR_COMMUNICATION;
 		msg_arg->ret_origin = TEEC_ORIGIN_COMMS;
+		if (call_rc == -ETIMEDOUT)
+			leak_shm = true;
 	}
 
 	if (msg_arg->ret == TEEC_SUCCESS) {
@@ -301,7 +306,8 @@ int soter_open_session(struct tee_context *ctx,
 		arg->ret_origin = msg_arg->ret_origin;
 	}
 out:
-	isee_shm_free(shm);
+	if (!leak_shm)
+		isee_shm_free(shm);
 
 	return rc;
 }
@@ -331,9 +337,8 @@ int soter_close_session(struct tee_context *ctx, u32 session)
 
 	msg_arg->cmd = OPTEE_MSG_CMD_CLOSE_SESSION;
 	msg_arg->session = session;
-	soter_do_call_with_arg(ctx, msg_parg);
-
-	isee_shm_free(shm);
+	if (soter_do_call_with_arg(ctx, msg_parg) != -ETIMEDOUT)
+		isee_shm_free(shm);
 
 	return 0;
 }
@@ -347,6 +352,8 @@ int soter_invoke_func(struct tee_context *ctx, struct tee_ioctl_invoke_arg *arg,
 	phys_addr_t msg_parg;
 	struct soter_session *sess;
 	int rc;
+	int call_rc;
+	bool leak_shm = false;
 #ifdef CONFIG_MICROTRUST_TZDRIVER_DYNAMICAL_DEBUG
 	long time_used;
 #endif
@@ -386,9 +393,12 @@ int soter_invoke_func(struct tee_context *ctx, struct tee_ioctl_invoke_arg *arg,
 	}
 #endif
 
-	if (soter_do_call_with_arg(ctx, msg_parg)) {
+	call_rc = soter_do_call_with_arg(ctx, msg_parg);
+	if (call_rc) {
 		msg_arg->ret = TEEC_ERROR_COMMUNICATION;
 		msg_arg->ret_origin = TEEC_ORIGIN_COMMS;
+		if (call_rc == -ETIMEDOUT)
+			leak_shm = true;
 	}
 
 #ifdef CONFIG_MICROTRUST_TZDRIVER_DYNAMICAL_DEBUG
@@ -412,7 +422,8 @@ int soter_invoke_func(struct tee_context *ctx, struct tee_ioctl_invoke_arg *arg,
 	arg->ret = msg_arg->ret;
 	arg->ret_origin = msg_arg->ret_origin;
 out:
-	isee_shm_free(shm);
+	if (!leak_shm)
+		isee_shm_free(shm);
 	return rc;
 }
 

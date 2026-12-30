@@ -260,10 +260,12 @@ int teei_smc(unsigned long long smc_id, unsigned long long p1,
 {
 	unsigned long long smc_type = 2;
 	unsigned long timeout;
+	unsigned long irq_drain_at;
 	int retVal = 0;
-	int irq_drained = 0;
 
 	timeout = jiffies + msecs_to_jiffies(TEEI_SMC_SWITCH_TIMEOUT_MS);
+	irq_drain_at = jiffies +
+		msecs_to_jiffies(TEEI_SMC_IRQ_DRAIN_DELAY_MS);
 	smc_type = teei_secure_call(smc_id, p1, p2, p3);
 	while (1) {
 		cond_resched();
@@ -275,39 +277,38 @@ int teei_smc(unsigned long long smc_id, unsigned long long p1,
 
 		if (smc_type == SMC_CALL_INTERRUPTED_IRQ) {
 			/*
-			 * A pending TEEI IRQ interrupts the secure call and makes
-			 * it return 0x54. Drain that IRQ; retrying NT_SCHED_T
-			 * without polling N_GET_NON_IRQ_NUM spins forever.
-			 *
-			 * The original call was interrupted, not completed:
-			 * WORK_DONE only means the pending IRQ was handled (for
-			 * example LOAD_IMG_IRQ was queued for the backward
-			 * thread). Always resume the interrupted call with
-			 * NT_SCHED_T instead of reporting success or dropping
-			 * the task, otherwise boot_stage1()/t_os_load_image()
-			 * wait forever on boot_sema. The loop is still bounded
-			 * by the timeout above.
+			 * The normal protocol is just to resume with NT_SCHED_T:
+			 * 0x54 is also returned during ordinary scheduling
+			 * rounds of a long secure call. Polling the IRQ handler
+			 * before the secure call has finished made
+			 * N_GET_NON_IRQ_NUM return an empty SWITCH_IRQ while the
+			 * response was not written yet; doing that on every wake
+			 * call left the TA in a bad state (TEEC_ERROR_TARGET_DEAD
+			 * ffff3024 on later open/invoke). Only fall back to
+			 * draining the pending IRQ when 0x54 has stalled for a
+			 * full delay period without progress, so normal calls
+			 * follow stock behaviour and a permanently stuck call
+			 * still recovers before the caller timeout.
 			 */
-			/*
-			 * Drain only once per call. Secure may return 0x54 for
-			 * many scheduling rounds after the pending entry has
-			 * been consumed; polling again only finds no entry,
-			 * and sleeping/logging on every round made each round
-			 * cost ~30ms, delaying the caller behind this switch
-			 * task by seconds. Plain NT_SCHED_T rounds below let
-			 * the secure side finish and report its final IRQ to
-			 * the poll in the else branch.
-			 */
-			if (!irq_drained) {
-				irq_drained = 1;
+			if (time_after_eq(jiffies, irq_drain_at)) {
 				retVal = ut_smc_handler();
 				if (retVal != TEEI_BACK_SW &&
 				    retVal != TEEI_WORK_DONE) {
 					IMSG_ERROR("ut_smc_handler return %d after interrupted SMC!\n",
 							retVal);
 				}
+				irq_drain_at = jiffies +
+					msecs_to_jiffies(
+					TEEI_SMC_IRQ_DRAIN_DELAY_MS);
 			}
 
+			/*
+			 * The original call was interrupted, not completed:
+			 * WORK_DONE only means the pending IRQ was handled (for
+			 * example LOAD_IMG_IRQ was queued for the backward
+			 * thread). Always resume with NT_SCHED_T instead of
+			 * dropping the task, otherwise boot waiters stay stuck.
+			 */
 			smc_type = teei_secure_call(
 					NT_SCHED_T, 0, 0, 0);
 			continue;
